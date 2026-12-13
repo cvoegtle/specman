@@ -1,7 +1,8 @@
 package specman.undo.manager;
 
-import net.atlanticbb.tantlinger.ui.text.CompoundUndoManager;
 import org.apache.commons.lang.StringUtils;
+import specman.EditorContext;
+import specman.EditorScope;
 import specman.Specman;
 
 import javax.swing.undo.CannotRedoException;
@@ -35,6 +36,7 @@ public class SpecmanUndoManager extends UndoManager {
      * even though the undo stack is empty (all edits were discarded after loading the working
      * copy). Will be cleared by {@link #discardAllEdits()} when the user saves the model. */
     private boolean unsavedWorkingCopy = false;
+    private boolean modified = false;
 
     public SpecmanUndoManager(Specman specman) {
         this.specman = specman;
@@ -72,20 +74,24 @@ public class SpecmanUndoManager extends UndoManager {
 
     @Override
     public void undo() throws CannotUndoException {
-        UndoableEdit edit = editToBeUndone();
-        hideFeedbackOfPreviousUndoRedo();
-        super.undo();
-        lastUndoneOrRedone = edit;
-        undoStackChanged();
+        try (EditorScope scope = EditorContext.use(specman)) {
+            UndoableEdit edit = editToBeUndone();
+            hideFeedbackOfPreviousUndoRedo();
+            super.undo();
+            lastUndoneOrRedone = edit;
+            undoStackChanged();
+        }
     }
 
     @Override
     public void redo() throws CannotRedoException {
-        UndoableEdit edit = editToBeRedone();
-        hideFeedbackOfPreviousUndoRedo();
-        super.redo();
-        lastUndoneOrRedone = edit;
-        undoStackChanged();
+        try (EditorScope scope = EditorContext.use(specman)) {
+            UndoableEdit edit = editToBeRedone();
+            hideFeedbackOfPreviousUndoRedo();
+            super.redo();
+            lastUndoneOrRedone = edit;
+            undoStackChanged();
+        }
     }
 
     /** The undo and redo actions of the text editors are shared by the whole diagram and only enabled
@@ -93,7 +99,7 @@ public class SpecmanUndoManager extends UndoManager {
      * editor gains the focus or a text is edited, so edits of any other kind would leave them stale. */
     private void undoStackChanged() {
         updateUnsavedChangesIndicatorInTitleBar();
-        CompoundUndoManager.updateCentralUndo();
+        specman.updateShefUndoActions();
     }
 
     private void hideFeedbackOfPreviousUndoRedo() {
@@ -104,25 +110,33 @@ public class SpecmanUndoManager extends UndoManager {
     }
 
     private void updateUnsavedChangesIndicatorInTitleBar() {
+        boolean nowModified = canUndo() || unsavedWorkingCopy;
+        boolean changed = nowModified != modified;
+        modified = nowModified;
         String currentTitle = specman.getTitle();
-        if (canUndo() || unsavedWorkingCopy) {
-            if (!hasUnsavedChanges()) {
+        if (nowModified) {
+            if (!currentTitle.startsWith(UNSAVED_CHANGES_INDICATOR)) {
                 specman.setTitle(UNSAVED_CHANGES_INDICATOR + currentTitle);
             }
         } else {
-            if (hasUnsavedChanges()) {
+            if (currentTitle.startsWith(UNSAVED_CHANGES_INDICATOR)) {
                 specman.setTitle(StringUtils.removeStart(currentTitle, UNSAVED_CHANGES_INDICATOR));
             }
+        }
+        if (changed) {
+            specman.onModifiedStateChanged(nowModified);
         }
     }
 
     /** Undoes the last edit and drops it, so that it can't be redone - for an operation the user cancelled
      * right after it started, which should leave no trace in the history. */
     public synchronized void undoAndForget() {
-        UndoableEdit edit = editToBeUndone();
-        undo();
-        trimEdits(edits.indexOf(edit), edits.size() - 1);
-        undoStackChanged();
+        try (EditorScope scope = EditorContext.use(specman)) {
+            UndoableEdit edit = editToBeUndone();
+            undo();
+            trimEdits(edits.indexOf(edit), edits.size() - 1);
+            undoStackChanged();
+        }
     }
 
     public void pushRecordingMode(UndoRecordingMode mode) {
@@ -145,7 +159,7 @@ public class SpecmanUndoManager extends UndoManager {
     }
 
     public boolean hasUnsavedChanges() {
-        return specman.getTitle().startsWith(UNSAVED_CHANGES_INDICATOR);
+        return modified;
     }
 
     public void markAsUnsavedWorkingCopy() {

@@ -1,5 +1,7 @@
 package specman.ops;
 
+import specman.EditorContext;
+import specman.EditorScope;
 import specman.ScrollPause;
 import specman.settings.SettingAutoLoad;
 import specman.settings.SettingAutoSave;
@@ -29,28 +31,37 @@ public class AutoSaveOp extends AbstractSpecmanOp {
     timer.start();
   }
 
+  public void dispose() {
+    timer.stop();
+  }
+
   private void saveIfNeeded() {
     timer.setDelay(timerDelay());
-    Integer intervalSeconds = SettingAutoSave.getIntervalSeconds();
-    if (intervalSeconds == null || !hasUnsavedChanges() || getDiagrammDatei() == null) {
+    if (!context().isWorkingCopyAutoSyncEnabled()) {
       return;
     }
-    File wc = workingCopyFor(getDiagrammDatei());
-    if (isNewerThanLastSeen(wc)) {
-      return;
-    }
-    try (UndoRecording ur = pauseUndo(); ScrollPause sp = pauseScrolling()) {
-      byte[] content = saveOp.generateBytes();
-      int contentHash = Arrays.hashCode(content);
-      if (contentHash == lastSavedContentHash) {
+    try (EditorScope scope = EditorContext.use(context())) {
+      Integer intervalSeconds = SettingAutoSave.getIntervalSeconds();
+      if (intervalSeconds == null || !hasUnsavedChanges() || getDiagrammDatei() == null) {
         return;
       }
-      saveOp.writeToFile(wc, content);
-      lastSavedContentHash = contentHash;
-      lastSeenWorkingCopyTimestamp = wc.lastModified();
-    }
-    catch (IOException e) {
-      displayException(e);
+      File wc = workingCopyFor(getDiagrammDatei());
+      if (isNewerThanLastSeen(wc)) {
+        return;
+      }
+      try (UndoRecording ur = pauseUndo(); ScrollPause sp = pauseScrolling()) {
+        byte[] content = saveOp.generateBytes();
+        int contentHash = Arrays.hashCode(content);
+        if (contentHash == lastSavedContentHash) {
+          return;
+        }
+        saveOp.writeToFile(wc, content);
+        lastSavedContentHash = contentHash;
+        lastSeenWorkingCopyTimestamp = wc.lastModified();
+      }
+      catch (IOException e) {
+        displayException(e);
+      }
     }
   }
 

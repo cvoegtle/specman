@@ -17,7 +17,7 @@ public class SettingsDialog extends IDialog {
   private final List<AbstractSetting> settings;
   private final SettingLanguage languageSetting = new SettingLanguage();
 
-  public SettingsDialog(Frame owner) {
+  public SettingsDialog(Window owner) {
     super(owner, "dialog.settings.title");
     settings = List.of(
         languageSetting,

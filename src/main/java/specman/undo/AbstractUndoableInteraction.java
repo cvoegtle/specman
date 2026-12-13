@@ -1,7 +1,9 @@
 package specman.undo;
 
 import specman.EditException;
-import specman.Specman;
+import specman.EditorContext;
+import specman.EditorI;
+import specman.EditorScope;
 import specman.undo.manager.UndoRecording;
 import static specman.Specman.editor;
 
@@ -10,6 +12,8 @@ import javax.swing.undo.CannotUndoException;
 import javax.swing.undo.UndoableEdit;
 
 abstract public class AbstractUndoableInteraction implements UndoableEdit {
+
+	private final EditorI owner = editor();
 
 	@Override
 	public boolean canUndo() {
@@ -55,21 +59,25 @@ abstract public class AbstractUndoableInteraction implements UndoableEdit {
 	}
 
 	@Override public final void undo() throws CannotUndoException {
-		try (UndoRecording ur = editor().pauseUndo()) {
+		EditorI targetEditor = owner != null ? owner : editor();
+		try (EditorScope scope = EditorContext.use(targetEditor);
+		     UndoRecording ur = targetEditor.pauseUndo()) {
 			undoEdit();
 		}
 		catch(EditException ex) {
-			editor().showError(ex);
+			targetEditor.showError(ex);
 			throw new CannotUndoException();
 		}
 	}
 
 	@Override public final void redo() throws CannotRedoException {
-		try (UndoRecording ur = editor().pauseUndo()) {
+		EditorI targetEditor = owner != null ? owner : editor();
+		try (EditorScope scope = EditorContext.use(targetEditor);
+		     UndoRecording ur = targetEditor.pauseUndo()) {
 			redoEdit();
 		}
 		catch(EditException ex) {
-			editor().showError(ex);
+			targetEditor.showError(ex);
 			throw new CannotRedoException();
 		}
 	}

@@ -22,6 +22,7 @@ public final class Messages {
   private static final Pattern PLACEHOLDER = Pattern.compile("\\{(\\d+)}");
 
   private static ResourceBundle bundle;
+  private static Locale effectiveLocale;
 
   private Messages() {}
 
@@ -30,8 +31,19 @@ public final class Messages {
   public static synchronized void applyLanguagePreference() {
     String language = savedLanguage();
     if (!LANGUAGE_SYSTEM.equals(language)) {
-      Locale.setDefault(Locale.forLanguageTag(language));
+      effectiveLocale = Locale.forLanguageTag(language);
+      Locale.setDefault(effectiveLocale);
     }
+    else {
+      effectiveLocale = null;
+    }
+    bundle = null;
+  }
+
+  /** Applies the language preference only for Specman's own resource bundle without mutating the JVM-wide default locale. */
+  public static synchronized void applyLanguagePreferenceWithoutJvmLocaleChange() {
+    String language = savedLanguage();
+    effectiveLocale = LANGUAGE_SYSTEM.equals(language) ? null : Locale.forLanguageTag(language);
     bundle = null;
   }
 
@@ -39,16 +51,21 @@ public final class Messages {
     return Preferences.userNodeForPackage(Specman.class).get(LANGUAGE_PREF, LANGUAGE_SYSTEM);
   }
 
+  private static ResourceBundle loadBundle() {
+    Locale locale = effectiveLocale != null ? effectiveLocale : Locale.getDefault();
+    return ResourceBundle.getBundle(BUNDLE_NAME, locale, Messages.class.getClassLoader());
+  }
+
   public static synchronized String i18n(String key) {
     if (bundle == null) {
-      bundle = ResourceBundle.getBundle(BUNDLE_NAME);
+      bundle = loadBundle();
     }
     return bundle.containsKey(key) ? bundle.getString(key) : "?" + key;
   }
 
   public static synchronized boolean hasKey(String key) {
     if (bundle == null) {
-      bundle = ResourceBundle.getBundle(BUNDLE_NAME);
+      bundle = loadBundle();
     }
     return bundle.containsKey(key);
   }

@@ -9,6 +9,7 @@ import specman.i18n.IMenuItem;
 import specman.ops.SpecmanOpContext;
 
 import javax.swing.*;
+import java.awt.Color;
 import java.awt.event.KeyEvent;
 import java.io.File;
 
@@ -35,7 +36,7 @@ public class SpecmanMenuBar extends JMenuBar {
 
   public SpecmanMenuBar(SpecmanOpContext context, HTMLEditorPane shefEditorPane) {
     recentFiles = new RecentFiles();
-    setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, UIManager.getColor("Component.borderColor")));
+    setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, borderColor()));
 
     JMenu fileMenu = createFileMenu(context);
     add(fileMenu);
@@ -45,37 +46,59 @@ public class SpecmanMenuBar extends JMenuBar {
     add(shefEditorPane.getInsertMenu());
   }
 
-  private @NotNull JMenu createFileMenu(SpecmanOpContext context) {
-    JMenuItem neu = new IMenuItem(NEW_ITEM, icon(SpecmanIcons.FILE_NEW));
-    neu.setAccelerator(menuShortcut(KeyEvent.VK_N));
-    neu.addActionListener(e -> context.diagrammNeu());
+  private static Color borderColor() {
+    Color color = UIManager.getColor("Component.borderColor");
+    if (color != null) {
+      return color;
+    }
+    Color separator = UIManager.getColor("Separator.foreground");
+    return separator != null ? separator : Color.LIGHT_GRAY;
+  }
 
-    JMenuItem laden = new IMenuItem(LOAD_ITEM, icon(SpecmanIcons.FILE_OPEN));
-    laden.setAccelerator(menuShortcut(KeyEvent.VK_O));
-    laden.addActionListener(e -> context.diagrammLaden());
+  private @NotNull JMenu createFileMenu(SpecmanOpContext context) {
+    boolean embedded = context.isEmbedded();
+    JMenu dateiMenu = new IMenu(FILE_MENU);
+
+    if (!embedded) {
+      JMenuItem neu = new IMenuItem(NEW_ITEM, icon(SpecmanIcons.FILE_NEW));
+      neu.setAccelerator(menuShortcut(KeyEvent.VK_N));
+      neu.addActionListener(e -> context.diagrammNeu());
+
+      JMenuItem laden = new IMenuItem(LOAD_ITEM, icon(SpecmanIcons.FILE_OPEN));
+      laden.setAccelerator(menuShortcut(KeyEvent.VK_O));
+      laden.addActionListener(e -> context.diagrammLaden());
+
+      dateiMenu.add(neu);
+      dateiMenu.add(laden);
+      dateiMenu.add(recentFiles.menu());
+    }
+
+    JMenuItem openLink = new IMenuItem(OPEN_LINK_ITEM);
+    if (!embedded) {
+      openLink.setAccelerator(menuShortcut(KeyEvent.VK_L));
+    }
+    openLink.addActionListener(e -> context.navigateToLinkInClipboard());
 
     JMenuItem speichern = new IMenuItem(SAVE_ITEM, icon(SpecmanIcons.FILE_SAVE));
-    speichern.setAccelerator(menuShortcut(KeyEvent.VK_S));
+    if (!embedded) {
+      speichern.setAccelerator(menuShortcut(KeyEvent.VK_S));
+    }
     speichern.addActionListener(e -> context.diagrammSpeichern(false));
 
     JMenuItem speichernUnter = new IMenuItem(SAVE_AS_ITEM, icon(SpecmanIcons.FILE_SAVE_AS));
-    speichernUnter.setAccelerator(menuShortcut(KeyEvent.VK_S, KeyEvent.SHIFT_DOWN_MASK));
+    if (!embedded) {
+      speichernUnter.setAccelerator(menuShortcut(KeyEvent.VK_S, KeyEvent.SHIFT_DOWN_MASK));
+    }
     speichernUnter.addActionListener(e -> context.diagrammSpeichern(true));
 
     JMenuItem exportAsPDF = new IMenuItem(EXPORT_PDF_ITEM);
-    exportAsPDF.setAccelerator(menuShortcut(KeyEvent.VK_E));
+    if (!embedded) {
+      exportAsPDF.setAccelerator(menuShortcut(KeyEvent.VK_E));
+    }
     exportAsPDF.addActionListener(e -> context.exportAsPDF());
 
     JMenuItem exportAsGraphviz = new IMenuItem(EXPORT_GRAPHVIZ_ITEM);
     exportAsGraphviz.addActionListener(e -> context.exportAsGraphviz());
-
-    JMenuItem openLink = new IMenuItem(OPEN_LINK_ITEM);
-    openLink.setAccelerator(menuShortcut(KeyEvent.VK_L));
-    openLink.addActionListener(e -> context.navigateToLinkInClipboard());
-
-    JMenuItem exit = new IMenuItem(EXIT_ITEM, icon(SpecmanIcons.EXIT));
-    exit.setAccelerator(exitKeyStroke());
-    exit.addActionListener(e -> context.exit());
 
     JMenuItem metaTags = new IMenuItem(META_TAGS_ITEM);
     metaTags.addActionListener(e -> context.openMetaTagConfigs());
@@ -84,16 +107,14 @@ public class SpecmanMenuBar extends JMenuBar {
     aliases.addActionListener(e -> context.openAliases());
 
     JMenuItem settings = new IMenuItem(SETTINGS_ITEM, icon(SpecmanIcons.SETTINGS));
-    KeyStroke settingsAccelerator = settingsKeyStroke();
-    if (settingsAccelerator != null) {
-      settings.setAccelerator(settingsAccelerator);
+    if (!embedded) {
+      KeyStroke settingsAccelerator = settingsKeyStroke();
+      if (settingsAccelerator != null) {
+        settings.setAccelerator(settingsAccelerator);
+      }
     }
     settings.addActionListener(e -> context.openSettings());
 
-    JMenu dateiMenu = new IMenu(FILE_MENU);
-    dateiMenu.add(neu);
-    dateiMenu.add(laden);
-    dateiMenu.add(recentFiles.menu());
     dateiMenu.add(openLink);
     dateiMenu.add(speichern);
     dateiMenu.add(speichernUnter);
@@ -103,7 +124,13 @@ public class SpecmanMenuBar extends JMenuBar {
     dateiMenu.add(metaTags);
     dateiMenu.add(aliases);
     dateiMenu.add(settings);
-    dateiMenu.add(exit);
+
+    if (!embedded) {
+      JMenuItem exit = new IMenuItem(EXIT_ITEM, icon(SpecmanIcons.EXIT));
+      exit.setAccelerator(exitKeyStroke());
+      exit.addActionListener(e -> context.exit());
+      dateiMenu.add(exit);
+    }
     return dateiMenu;
   }
 

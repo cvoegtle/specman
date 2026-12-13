@@ -9,6 +9,7 @@ import specman.toolbar.ChangeSetButton;
 import specman.DiagramToolBar;
 import specman.EditException;
 import specman.Specman;
+import specman.SpecmanHost;
 import specman.editarea.EditArea;
 import specman.editarea.TableEditArea;
 import specman.editarea.TextEditArea;
@@ -122,6 +123,10 @@ public class SpecmanFT extends Specman {
 
   public SpecmanFT() throws Exception {
     super(null);
+  }
+
+  public SpecmanFT(SpecmanHost host) throws Exception {
+    super(null, null, host);
   }
 
   public List<String> shownMessages() {

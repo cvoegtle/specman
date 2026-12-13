@@ -49,15 +49,20 @@ public final class PlantUmlRenderer {
   }
 
   /** Syntax errors do not throw - PlantUML renders them as an error graphic. */
-  public static byte[] renderSvg(String plantUmlSource) {
+  public static synchronized byte[] renderSvg(String plantUmlSource) {
     String withPrelude = plantUmlSource.replaceFirst("@startuml[^\\n]*", "$0" + PRELUDE);
     ByteArrayOutputStream svg = new ByteArrayOutputStream();
     useModelFileDirectory();
+    ClassLoader previousClassLoader = Thread.currentThread().getContextClassLoader();
+    Thread.currentThread().setContextClassLoader(PlantUmlRenderer.class.getClassLoader());
     try {
       new SourceStringReader(withPrelude).outputImage(svg, new FileFormatOption(FileFormat.SVG));
     }
     catch (IOException e) {
       throw new UncheckedIOException(e);
+    }
+    finally {
+      Thread.currentThread().setContextClassLoader(previousClassLoader);
     }
     return svg.toByteArray();
   }

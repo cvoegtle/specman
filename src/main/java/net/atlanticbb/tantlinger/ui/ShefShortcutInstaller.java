@@ -28,11 +28,11 @@ public final class ShefShortcutInstaller {
   }
 
   private static void installOn(Action action) {
-    if (action == CompoundUndoManager.UNDO) {
+    if (CompoundUndoManager.isUndoAction(action)) {
       action.putValue(Action.ACCELERATOR_KEY, menuShortcut(KeyEvent.VK_Z));
       return;
     }
-    if (action == CompoundUndoManager.REDO) {
+    if (CompoundUndoManager.isRedoAction(action)) {
       action.putValue(Action.ACCELERATOR_KEY, redoKeyStroke());
       return;
     }

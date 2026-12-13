@@ -1,6 +1,8 @@
 package specman.ops;
 
 import specman.EditException;
+import specman.EditorContext;
+import specman.EditorScope;
 import specman.ScrollPause;
 import specman.model.v002.io.ModelParseException;
 import specman.settings.SettingAutoLoad;
@@ -31,7 +33,20 @@ public class AutoLoadOp extends AbstractSpecmanOp {
     this.watcher = new WorkingCopyWatcher(() -> SwingUtilities.invokeLater(loadWorkingCopy_Debounced::restart));
   }
 
+  public void dispose() {
+    loadWorkingCopy_Debounced.stop();
+    try {
+      watcher.close();
+    }
+    catch (IOException ignored) {
+      // Closing during editor teardown
+    }
+  }
+
   public void workingCopyInitialized(long timestamp) {
+    if (!context().isWorkingCopyAutoSyncEnabled()) {
+      return;
+    }
     autoSave.setLastSeenWorkingCopyTimestamp(timestamp);
     watchWorkingCopy();
     // Catches changes which happened before the watcher was (re)targeted
@@ -61,23 +76,25 @@ public class AutoLoadOp extends AbstractSpecmanOp {
   }
 
   private void loadIfNeeded() {
-    if (!SettingAutoLoad.isEnabled()) {
+    if (!context().isWorkingCopyAutoSyncEnabled() || !SettingAutoLoad.isEnabled()) {
       return;
     }
-    File diagramFile = getDiagrammDatei();
-    if (diagramFile == null) {
-      return;
+    try (EditorScope scope = EditorContext.use(context())) {
+      File diagramFile = getDiagrammDatei();
+      if (diagramFile == null) {
+        return;
+      }
+      if (!AutoSaveOp.workingCopyExistsFor(diagramFile)) {
+        return;
+      }
+      File workingCopy = AutoSaveOp.workingCopyFor(diagramFile);
+      long wcTimestamp = workingCopy.lastModified();
+      if (wcTimestamp <= autoSave.getLastSeenWorkingCopyTimestamp()) {
+        return;
+      }
+      autoSave.setLastSeenWorkingCopyTimestamp(wcTimestamp);
+      loadWorkingCopy(workingCopy, diagramFile);
     }
-    if (!AutoSaveOp.workingCopyExistsFor(diagramFile)) {
-      return;
-    }
-    File workingCopy = AutoSaveOp.workingCopyFor(diagramFile);
-    long wcTimestamp = workingCopy.lastModified();
-    if (wcTimestamp <= autoSave.getLastSeenWorkingCopyTimestamp()) {
-      return;
-    }
-    autoSave.setLastSeenWorkingCopyTimestamp(wcTimestamp);
-    loadWorkingCopy(workingCopy, diagramFile);
   }
 
   /** Loads the working copy if possible and restores the last state if not.

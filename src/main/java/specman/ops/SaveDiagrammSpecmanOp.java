@@ -52,8 +52,9 @@ public class SaveDiagrammSpecmanOp extends AbstractSpecmanOp {
       }
       saveLinkedFiles();
       saveToFile(getDiagrammDatei());
+      context().notifyFileSaved(getDiagrammDatei());
       long wcTimestamp = 0;
-      if (AutoSaveOp.isWorkingCopyNeeded()) {
+      if (context().isWorkingCopyAutoSyncEnabled() && AutoSaveOp.isWorkingCopyNeeded()) {
         try {
           wcTimestamp = AutoSaveOp.createWorkingCopyFor(getDiagrammDatei());
         }

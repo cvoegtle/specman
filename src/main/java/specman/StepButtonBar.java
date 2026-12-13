@@ -1,5 +1,6 @@
 package specman;
 
+import com.formdev.flatlaf.FlatLaf;
 import specman.draganddrop.DragMouseAdapter;
 import specman.draganddrop.DragSource;
 import specman.graphics.IconReader;
@@ -37,10 +38,14 @@ public class StepButtonBar extends JToolBar {
 
   StepButtonBar(Specman specman) {
     super(JToolBar.VERTICAL);
+    if (specman.isEmbedded()) {
+      setFloatable(false);
+    }
     showText = Preferences.userNodeForPackage(Specman.class).getBoolean(PREF_SHOW_TEXT, true);
 
     toggleButton.setMargin(new Insets(0, 0, 0, 0));
     toggleButton.setAlignmentX(Component.LEFT_ALIGNMENT);
+    applyFlatLookIfNeeded(toggleButton);
     toggleButton.addActionListener(e -> toggleShowText());
 
     addDragButton(new CreateSimpleStepOpButton(specman), SpecmanIcons.STEP_SIMPLE, "simple", specman);
@@ -73,6 +78,7 @@ public class StepButtonBar extends JToolBar {
     button.setHorizontalAlignment(SwingConstants.LEADING);
     button.setHorizontalTextPosition(SwingConstants.TRAILING);
     button.setAlignmentX(Component.LEFT_ALIGNMENT);
+    applyFlatLookIfNeeded(button);
     stepButtons.add(button);
     add(button);
     DragMouseAdapter dragAdapter = new DragMouseAdapter(specman, this);
@@ -127,11 +133,36 @@ public class StepButtonBar extends JToolBar {
     toggleButton.setMaximumSize(new Dimension(maxWidth, toggleButton.getPreferredSize().height));
   }
 
-  private void releaseButtonWidths() {
-    for (JButton button : stepButtons) {
-      button.setMaximumSize(null);
+  private static void applyFlatLookIfNeeded(JButton button) {
+    if (!(UIManager.getLookAndFeel() instanceof FlatLaf)) {
+      button.setBorder(BorderFactory.createEmptyBorder(3, 4, 3, 4));
+      button.setBorderPainted(false);
+      button.setContentAreaFilled(false);
+      button.setOpaque(false);
+      button.setFocusable(false);
     }
-    toggleButton.setMaximumSize(null);
+  }
+
+  private void releaseButtonWidths() {
+    boolean nonFlatLaf = !(UIManager.getLookAndFeel() instanceof FlatLaf);
+    for (JButton button : stepButtons) {
+      if (nonFlatLaf && button.getIcon() != null) {
+        Dimension compact = new Dimension(button.getIcon().getIconWidth() + 8, button.getIcon().getIconHeight() + 6);
+        button.setPreferredSize(compact);
+        button.setMaximumSize(compact);
+      }
+      else {
+        button.setMaximumSize(null);
+      }
+    }
+    if (nonFlatLaf && toggleButton.getIcon() != null) {
+      Dimension compact = new Dimension(toggleButton.getIcon().getIconWidth() + 8, toggleButton.getIcon().getIconHeight() + 6);
+      toggleButton.setPreferredSize(compact);
+      toggleButton.setMaximumSize(compact);
+    }
+    else {
+      toggleButton.setMaximumSize(null);
+    }
   }
 
   public DragSource dragSourceFor(JButton button) {

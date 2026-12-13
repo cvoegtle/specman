@@ -85,6 +85,8 @@ public class TextEditArea extends JEditorPane implements EditArea<TextEditAreaMo
         leadingNewlineProtection = LeadingNewlineProtection.installOn(this);
         putClientProperty(JEditorPane.HONOR_DISPLAY_PROPERTIES, Boolean.TRUE);
         setFont(font);
+        setForeground(Color.BLACK);
+        setCaretColor(Color.BLACK);
         addKeyListener(new TextEditAreaKeyListener(this));
         addMouseListener();
         addMouseMotionListener();

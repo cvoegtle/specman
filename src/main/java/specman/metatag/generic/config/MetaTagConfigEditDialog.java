@@ -17,7 +17,7 @@ import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
-import java.awt.Frame;
+import java.awt.Window;
 import java.util.function.Predicate;
 
 import static specman.i18n.Messages.i18n;
@@ -43,7 +43,7 @@ public class MetaTagConfigEditDialog extends IDialog {
   /** @param existing the configuration to edit, null to create a new one
    * @param nameEditable whether the name may be changed - not if tags at steps refer to it
    * @param isNameTaken tells whether a name is already used by another configuration */
-  public MetaTagConfigEditDialog(Frame owner, MetaTagConfig existing, boolean nameEditable, Predicate<String> isNameTaken) {
+  public MetaTagConfigEditDialog(Window owner, MetaTagConfig existing, boolean nameEditable, Predicate<String> isNameTaken) {
     super(owner, existing == null ? "dialog.metatag.edit.title.new" : "dialog.metatag.edit.title.edit");
     this.isNameTaken = isNameTaken;
     if (!nameEditable) {

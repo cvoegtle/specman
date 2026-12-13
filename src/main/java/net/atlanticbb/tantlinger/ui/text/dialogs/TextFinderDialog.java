@@ -22,6 +22,8 @@ import net.atlanticbb.tantlinger.i18n.I18n;
 import net.atlanticbb.tantlinger.ui.text.TextEditPopupManager;
 import specman.Specman;
 import specman.editarea.InteractiveStepFragment;
+import specman.EditorContext;
+import specman.Specman;
 import specman.search.MetaTagFreetextSearch;
 import specman.search.SearchScope;
 import specman.search.TextMatcher;
@@ -67,11 +69,13 @@ public class TextFinderDialog extends JDialog {
 
   public TextFinderDialog(Frame owner, int index) {
     super(owner, TITLE, false);
+    EditorContext.tagWindow(this, Specman.editor());
     this.init(index);
   }
 
   public TextFinderDialog(Dialog owner, int index) {
     super(owner, TITLE, false);
+    EditorContext.tagWindow(this, Specman.editor());
     this.init(index);
   }
 

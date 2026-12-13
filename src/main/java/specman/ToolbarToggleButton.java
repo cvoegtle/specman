@@ -1,5 +1,6 @@
 package specman;
 
+import com.formdev.flatlaf.FlatLaf;
 import com.formdev.flatlaf.extras.FlatSVGIcon;
 import specman.graphics.IconReader;
 import specman.graphics.SpecmanIcons;
@@ -18,6 +19,7 @@ public class ToolbarToggleButton extends JToggleButton {
    * this code is not based on any other color code like FlatLaf's color codes.
    */
   private static final String SELECTED_BACKGROUND = "#5b7ea8";
+  private static final Color SELECTED_BACKGROUND_COLOR = new Color(0x5b, 0x7e, 0xa8);
   private static final Color SELECTED_ICON_COLOR = new Color(0xEE, 0xEE, 0xEE);
 
   public ToolbarToggleButton(String iconPath, String tooltip) {
@@ -35,7 +37,20 @@ public class ToolbarToggleButton extends JToggleButton {
     button.setMargin(new Insets(0, 0, 0, 0));
     if (button.getIcon() instanceof FlatSVGIcon icon) {
       icon.setColorFilter(new FlatSVGIcon.ColorFilter(color -> recolor(color, button)));
+      button.setDisabledIcon(icon.getDisabledIcon());
     }
+    if (!(UIManager.getLookAndFeel() instanceof FlatLaf)) {
+      applyNonFlatLafToggleStyle(button);
+      button.addItemListener(e -> applyNonFlatLafToggleStyle(button));
+    }
+  }
+
+  private static void applyNonFlatLafToggleStyle(AbstractButton button) {
+    boolean selected = button.isSelected();
+    button.setOpaque(selected);
+    button.setContentAreaFilled(selected);
+    button.setBorderPainted(false);
+    button.setBackground(selected ? SELECTED_BACKGROUND_COLOR : null);
   }
 
   /** Only the black of the Material icons is recolored: light gray on the selected background, the normal

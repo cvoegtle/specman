@@ -18,6 +18,7 @@ import specman.model.v002.io.ModelParser_V002;
 import specman.model.v002.io.ModelParseException;
 import specman.model.v002.io.ModelRenumberer_V002;
 import specman.model.v002.io.ModelSerializer_V002;
+import specman.undo.manager.UndoRecording;
 import specman.view.QuellSchrittView;
 import specman.visitor.DiagramPostInitializer;
 import specman.visitor.LinkedClassmanAreaCollector;
@@ -72,7 +73,7 @@ public class LoadDiagrammSpecmanOp extends AbstractInitSpecmanOp {
       return;
     }
     AutoSaveOp.deleteWorkingCopyFor(getDiagrammDatei());
-    if (AutoSaveOp.workingCopyExistsFor(diagramFile)) {
+    if (context().isWorkingCopyAutoSyncEnabled() && AutoSaveOp.workingCopyExistsFor(diagramFile)) {
       File workingCopy = AutoSaveOp.workingCopyFor(diagramFile);
       int choice = showConfirmDialog(
           i18n("msg.workingcopy.found.message", diagramFile.getName(),
@@ -97,7 +98,7 @@ public class LoadDiagrammSpecmanOp extends AbstractInitSpecmanOp {
     addRecentFile(diagramFile);
     if (!hasUnsavedChanges()) {
       long wcTimestamp = 0;
-      if (AutoSaveOp.isWorkingCopyNeeded()) {
+      if (context().isWorkingCopyAutoSyncEnabled() && AutoSaveOp.isWorkingCopyNeeded()) {
         try {
           wcTimestamp = AutoSaveOp.createWorkingCopyFor(diagramFile);
         }
@@ -108,10 +109,19 @@ public class LoadDiagrammSpecmanOp extends AbstractInitSpecmanOp {
       }
       context().notifyWorkingCopyInitialized(wcTimestamp);
     }
-    else {
+    else if (context().isWorkingCopyAutoSyncEnabled()) {
       // Restored from working copy: it was kept on disk when needed (still matches the
       // just-loaded state), so AutoLoad can watch it immediately without a spurious reload.
       context().notifyWorkingCopyInitialized(AutoSaveOp.workingCopyFor(diagramFile).lastModified());
+    }
+  }
+
+  /** Reloads the diagram directly from disk without prompting to discard unsaved changes. */
+  public void reloadFromDisk(File diagramFile) throws EditException, IOException {
+    loadOrThrow(diagramFile);
+    if (context().isWorkingCopyAutoSyncEnabled() && AutoSaveOp.isWorkingCopyNeeded()) {
+      long wcTimestamp = AutoSaveOp.createWorkingCopyFor(diagramFile);
+      context().notifyWorkingCopyInitialized(wcTimestamp);
     }
   }
 
@@ -157,35 +167,37 @@ public class LoadDiagrammSpecmanOp extends AbstractInitSpecmanOp {
   }
 
   private void applyEnvelope(ModelEnvelope envelope) {
-    DiagramModel_V002 model = resolveModel(envelope);
+    try (UndoRecording ur = pauseUndo()) {
+      DiagramModel_V002 model = resolveModel(envelope);
 
-    setMetaTagConfigs(toConfigs(model.metaTagConfigs));
-    ChangeSet changeSet = ChangeSet.fromName(model.changeSetName);
-    if (changeSet != null) {
-      context.updateChangeSet(changeSet);
+      setMetaTagConfigs(toConfigs(model.metaTagConfigs));
+      ChangeSet changeSet = ChangeSet.fromName(model.changeSetName);
+      if (changeSet != null) {
+        context.updateChangeSet(changeSet);
+      }
+      setZoomFaktor(model.zoomFactor);
+      zoomFaktorAnzeigeAktualisieren(model.zoomFactor);
+      setDiagrammbreite(model.width);
+      getIntro().setEditorContent(contentOrEmpty(model.intro));
+      getOutro().setEditorContent(contentOrEmpty(model.outro));
+      setPdfExportOptions(model.pdfExportOptions);
+      setDiagrammName(model.name);
+      setHauptSequenz(new SchrittSequenzView(null, model.mainSequence));
+
+      hauptSequenzInitialisieren();
+      getHauptSequenz().renummerieren();
+      rewriteStaleStepNumberLinks(model);
+      quellZielZuweisungV002(model);
+      DiagramPostInitializer.initialize(context()::traverseDiagram);
+      LinkedClassmanDuplicates.markDuplicates(List.of(), LinkedClassmanAreaCollector.areasOf(context()::traverseDiagram));
+      Set<String> skippedMetaTags = namesOfUnknownTagConfigs(model);
+      getIntro().registerAllExistingStepnumbers();
+      getOutro().registerAllExistingStepnumbers();
+      setChangeModeEnabled(model.changeModeEnabled);
+      discardAllUndoEdits();
+      diagrammAktualisieren(null);
+      toastSkippedMetaTags(skippedMetaTags);
     }
-    setZoomFaktor(model.zoomFactor);
-    zoomFaktorAnzeigeAktualisieren(model.zoomFactor);
-    setDiagrammbreite(model.width);
-    getIntro().setEditorContent(contentOrEmpty(model.intro));
-    getOutro().setEditorContent(contentOrEmpty(model.outro));
-    setPdfExportOptions(model.pdfExportOptions);
-    setDiagrammName(model.name);
-    setHauptSequenz(new SchrittSequenzView(null, model.mainSequence));
-
-    hauptSequenzInitialisieren();
-    getHauptSequenz().renummerieren();
-    rewriteStaleStepNumberLinks(model);
-    quellZielZuweisungV002(model);
-    DiagramPostInitializer.initialize(context()::traverseDiagram);
-    LinkedClassmanDuplicates.markDuplicates(List.of(), LinkedClassmanAreaCollector.areasOf(context()::traverseDiagram));
-    Set<String> skippedMetaTags = namesOfUnknownTagConfigs(model);
-    getIntro().registerAllExistingStepnumbers();
-    getOutro().registerAllExistingStepnumbers();
-    setChangeModeEnabled(model.changeModeEnabled);
-    discardAllUndoEdits();
-    diagrammAktualisieren(null);
-    toastSkippedMetaTags(skippedMetaTags);
   }
 
   /** The format allows a file without intro or outro, e.g. one which an agent wrote. */

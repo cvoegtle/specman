@@ -1,5 +1,6 @@
 package specman;
 
+import com.formdev.flatlaf.extras.FlatSVGIcon;
 import net.atlanticbb.tantlinger.shef.HTMLEditorPane;
 import specman.graphics.IconReader;
 import specman.graphics.SpecmanIcons;
@@ -84,10 +85,14 @@ public class DiagramToolBar extends RibbonToolBar {
     save.addActionListener(e -> specman.diagrammSpeichern(false));
     addButton(file, save, SpecmanIcons.FILE_SAVE, "toolbar.save");
     autoLoadToggle = new ToolbarToggleButton(SpecmanIcons.AUTO_LOAD, i18n("toolbar.autoload"));
-    autoLoadToggle.setSelected(SettingAutoLoad.isEnabled());
+    autoLoadToggle.setSelected(specman.isWorkingCopyAutoSyncEnabled() && SettingAutoLoad.isEnabled());
     autoLoadToggle.addActionListener(e -> {
-      SettingAutoLoad.setEnabled(autoLoadToggle.isSelected());
-      if (autoLoadToggle.isSelected()) {
+      boolean enabled = autoLoadToggle.isSelected();
+      if (specman.isEmbedded()) {
+        specman.getHost().setWorkingCopyAutoSyncEnabled(enabled);
+      }
+      SettingAutoLoad.setEnabled(enabled);
+      if (enabled) {
         specman.checkWorkingCopyNow();
       }
     });
@@ -140,7 +145,9 @@ public class DiagramToolBar extends RibbonToolBar {
 
   /** The button is named like its tooltip's message key, which is how tests find it. */
   private static void addButton(ToolbarGroup group, AbstractButton button, String iconPath, String tooltipKey) {
-    button.setIcon(IconReader.readSvgIcon(iconPath, SpecmanIcons.SIZE_TOOLBAR));
+    FlatSVGIcon icon = IconReader.readSvgIcon(iconPath, SpecmanIcons.SIZE_TOOLBAR);
+    button.setIcon(icon);
+    button.setDisabledIcon(icon.getDisabledIcon());
     button.setMargin(new Insets(0, 0, 0, 0));
     button.setToolTipText(i18n(tooltipKey));
     button.setName(tooltipKey);

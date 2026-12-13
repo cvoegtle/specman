@@ -104,7 +104,7 @@ public class Specman extends JRootPane implements EditorI, SpaltenContainerI, Sp
   private AutoSaveOp autoSave;
   private AutoLoadOp autoLoad;
 
-	private static Specman instance;
+	private final SpecmanHost host;
 	public final String instanceId = java.util.UUID.randomUUID().toString();
 
 	/** The window hosting Specman as its root pane. Null as long as Specman is not shown in a window, e.g. headless. */
@@ -115,43 +115,83 @@ public class Specman extends JRootPane implements EditorI, SpaltenContainerI, Sp
 
 	/**
 	 * Specman is the root pane of the application window. It can be handed over to a {@link SpecmanFrame},
-	 * but it can also live without one (headless tests). Everything related to the window itself is done
-	 * by the {@link SpecmanFrame}.
+	 * embedded into an IDE via a custom {@link SpecmanHost}, or instantiated headless for tests.
 	 */
 	public Specman(File fileToOpen) throws Exception {
-		this(fileToOpen, null);
+		this(fileToOpen, null, new StandaloneSpecmanHost());
 	}
 
 	/** @param linkToOpen a global link to navigate to once Specman is up, may be null. Mutually exclusive with {@code fileToOpen}. */
 	public Specman(File fileToOpen, String linkToOpen) throws Exception {
-		instance = this;
-		undoManager = new SpecmanUndoManager(this);
+		this(fileToOpen, linkToOpen, new StandaloneSpecmanHost());
+	}
 
-		initComponents();
+	public Specman(File fileToOpen, String linkToOpen, SpecmanHost host) throws Exception {
+		this.host = host != null ? host : new StandaloneSpecmanHost();
+		EditorContext.setActive(this);
+		try (EditorScope scope = EditorContext.use(this)) {
+			undoManager = new SpecmanUndoManager(this);
 
-		initShefController();
+			initComponents();
 
-		scrollPane = new JScrollPane();
-    viewport = new PausableViewport();
-    scrollPane.setViewport(viewport);
-		scrollPane.getVerticalScrollBar().setUnitIncrement(20);
-		scrollPane.getHorizontalScrollBar().setUnitIncrement(20);
-		scrollPane.addMouseWheelListener(createDragMouseAdapter());
-		contentPane.add(scrollPane, CC.xy(2, 2));
+			initShefController();
 
-		initEmptyDiagram();
+			scrollPane = new JScrollPane();
+			viewport = new PausableViewport();
+			scrollPane.setViewport(viewport);
+			scrollPane.getVerticalScrollBar().setUnitIncrement(20);
+			scrollPane.getHorizontalScrollBar().setUnitIncrement(20);
+			scrollPane.addMouseWheelListener(createDragMouseAdapter());
+			contentPane.add(scrollPane, CC.xy(2, 2));
 
-		configureKeyboardManager();
+			initEmptyDiagram();
 
-		openInitialFile(fileToOpen);
-		openInitialLink(linkToOpen);
-    initAutoSaveAndLoad();
+			configureKeyboardManager();
+
+			openInitialFile(fileToOpen);
+			openInitialLink(linkToOpen);
+			initAutoSaveAndLoad();
+		}
 	}
 
 	/** Overridable, so that tests can do without the auto-save timer and the working copy watcher. */
 	protected void initAutoSaveAndLoad() {
-    autoSave = new AutoSaveOp(this);
-    autoLoad = new AutoLoadOp(this, autoSave);
+		autoSave = new AutoSaveOp(this);
+		autoLoad = new AutoLoadOp(this, autoSave);
+	}
+
+	public SpecmanHost getHost() {
+		return host;
+	}
+
+	@Override
+	public boolean isEmbedded() {
+		return host.isEmbedded();
+	}
+
+	@Override
+	public boolean isWorkingCopyAutoSyncEnabled() {
+		return host.initializeAutoSaveAndLoad();
+	}
+
+	/** Releases timers, file watchers, keyboard dispatchers, and SHEF undo registrations owned by this editor. */
+	public void dispose() {
+		if (autoSave != null) {
+			autoSave.dispose();
+			autoSave = null;
+		}
+		if (autoLoad != null) {
+			autoLoad.dispose();
+			autoLoad = null;
+		}
+		if (keyboardOp != null) {
+			keyboardOp.unregister();
+			keyboardOp = null;
+		}
+		if (shefEditorPane != null) {
+			shefEditorPane.dispose();
+		}
+		EditorContext.clearIfActive(this);
 	}
 
 	/** Called by the {@link SpecmanFrame} when Specman is shown in it. */
@@ -176,24 +216,39 @@ public class Specman extends JRootPane implements EditorI, SpaltenContainerI, Sp
 
 	public void setTitle(String title) {
 		this.title = title;
-		if (frame != null) {
-			frame.setTitle(title);
+		host.onTitleChanged(this, title);
+	}
+
+	public void onModifiedStateChanged(boolean modified) {
+		host.onModifiedChanged(this, modified);
+	}
+
+	public void updateShefUndoActions() {
+		if (shefEditorPane != null) {
+			shefEditorPane.updateUndoActions();
 		}
+	}
+
+	@Override
+	public void notifyFileSaved(File file) {
+		host.onFileSaved(file);
 	}
 
 	/**
 	 * Called when the user wants to close the window.
 	 * @return true if the application may be terminated, false if the user cancelled because of unsaved changes
 	 */
-	boolean confirmClose() {
-		if (undoManager.hasUnsavedChanges()) {
-			if (!AbstractInitSpecmanOp.confirmDiscardUnsavedChanges(
-					getDiagramFilename(), () -> diagrammSpeichern(false))) {
-				return false;
+	public boolean confirmClose() {
+		try (EditorScope scope = EditorContext.use(this)) {
+			if (undoManager.hasUnsavedChanges()) {
+				if (!AbstractInitSpecmanOp.confirmDiscardUnsavedChanges(
+						getDiagramFilename(), () -> diagrammSpeichern(false))) {
+					return false;
+				}
 			}
+			AutoSaveOp.deleteWorkingCopyFor(diagrammDatei);
+			return true;
 		}
-		AutoSaveOp.deleteWorkingCopyFor(diagrammDatei);
-		return true;
 	}
 
   private void openInitialFile(File fileToOpen) {
@@ -202,14 +257,22 @@ public class Specman extends JRootPane implements EditorI, SpaltenContainerI, Sp
 			// Andernfalls kommt es zu Problemen, wenn man die geöffnete Datei gar nicht bearbeitet, sondern nur direkt
 			// einen PDF-Export vornimmt. Der Export übernimmt nämlich das Layout aus dem UI, und wenn das noch nicht
 			// vollständig aufgebaut ist, wird der Export Murks (abgeschnittene Texte, zu kleine Boxen...)
-			SwingUtilities.invokeLater(() -> diagrammLaden(fileToOpen));
+			SwingUtilities.invokeLater(() -> {
+				try (EditorScope scope = EditorContext.use(this)) {
+					diagrammLaden(fileToOpen);
+				}
+			});
 		}
 	}
 
 	/** Delayed for the same reason as {@link #openInitialFile(File)}. */
 	private void openInitialLink(String linkToOpen) {
 		if (linkToOpen != null) {
-			SwingUtilities.invokeLater(() -> new NavigateToLinkOp(this).run(linkToOpen));
+			SwingUtilities.invokeLater(() -> {
+				try (EditorScope scope = EditorContext.use(this)) {
+					new NavigateToLinkOp(this).run(linkToOpen);
+				}
+			});
 		}
 	}
 
@@ -365,21 +428,17 @@ public class Specman extends JRootPane implements EditorI, SpaltenContainerI, Sp
 
 	@Override
 	public void showMessage(String messageKey, Object... args) {
-		SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(this, i18n(messageKey, args)));
+		host.showMessage(this, i18n(messageKey, args));
 	}
 
 	@Override
 	public void showToast(String message) {
-		if (frame != null) {
-			SwingUtilities.invokeLater(() -> ToastNotification.show(frame, message));
-		}
+		host.showToast(this, message, null);
 	}
 
 	@Override
 	public void showToast(String briefMessage, String detailMessage) {
-		if (frame != null) {
-			SwingUtilities.invokeLater(() -> ToastNotification.show(frame, briefMessage, detailMessage));
-		}
+		host.showToast(this, briefMessage, detailMessage);
 	}
 
   @Override
@@ -454,21 +513,51 @@ public class Specman extends JRootPane implements EditorI, SpaltenContainerI, Sp
 
 	@Override
 	public void diagrammSpeichern(boolean dateiauswahlErzwingen) {
-		new SaveDiagrammSpecmanOp(this).speichern(dateiauswahlErzwingen);
+		try (EditorScope scope = EditorContext.use(this)) {
+			new SaveDiagrammSpecmanOp(this).speichern(dateiauswahlErzwingen);
+		}
 	}
 
 	@Override
 	public void diagrammNeu() {
-		new NewDiagrammSpecmanOp(this).create();
+		try (EditorScope scope = EditorContext.use(this)) {
+			new NewDiagrammSpecmanOp(this).create();
+		}
 	}
 
 	@Override
 	public void diagrammLaden() {
-		new LoadDiagrammSpecmanOp(this).load();
+		try (EditorScope scope = EditorContext.use(this)) {
+			new LoadDiagrammSpecmanOp(this).load();
+		}
 	}
 
 	public void diagrammLaden(File diagramFile) {
-		new LoadDiagrammSpecmanOp(this).loadFromDiagrammOrWorkingCopy(diagramFile);
+		try (EditorScope scope = EditorContext.use(this)) {
+			new LoadDiagrammSpecmanOp(this).loadFromDiagrammOrWorkingCopy(diagramFile);
+		}
+	}
+
+	/** Reloads the given diagram file from disk without asking to discard unsaved changes (for IDE VFS sync). */
+	public void reloadFromDisk(File diagramFile) throws EditException, IOException {
+		try (EditorScope scope = EditorContext.use(this)) {
+			new LoadDiagrammSpecmanOp(this).reloadFromDisk(diagramFile);
+		}
+	}
+
+	/** Scrolls to the step with the given persistent step ID, if present. */
+	public void navigateToStepId(String stepId) {
+		if (stepId == null || stepId.isBlank()) {
+			return;
+		}
+		try (EditorScope scope = EditorContext.use(this)) {
+			specman.visitor.StepByIdFinder finder = new specman.visitor.StepByIdFinder(stepId);
+			traverseDiagram(finder);
+			AbstractSchrittView step = finder.step();
+			if (step != null) {
+				step.scrollTo();
+			}
+		}
 	}
 
 	private void diagrammbreiteSetzen(int breite) {
@@ -487,36 +576,18 @@ public class Specman extends JRootPane implements EditorI, SpaltenContainerI, Sp
 			// einer If-Else-Spaltenteilung stattgefunden hat - das wirkt sich ohne diesen Nudge
 			// (und ohne das setVisible(false/true) drumherum) sonst nicht sofort sichtbar aus.
 			diagrammbreiteSetzen(diagrammbreite - 1);
-			// Separately, adding/loading/changing steps can leave some newly constructed nested
-			// FormLayout containers painted with stale bounds (most visibly on step number
-			// labels) - the diagrammbreite nudge above does not fix this. Only an actual resize
-			// event does, because that's the only thing that reliably retriggers every affected
-			// component's own componentResized() handling. So we synthesize one here too: nudge
-			// the window size by 1px, restored together with the diagrammbreite nudge below.
-			// A maximized window must not be resized: that would restore it to its normal size.
-			Container window = getWindowOrRootPane();
-			Dimension size = window.getSize();
-			boolean nudgeWindow = !isWindowMaximized();
-			if (nudgeWindow) {
-				window.setSize(size.width + 1, size.height);
-			}
 			final Point viewPosition = scrollPane.getViewport().getViewPosition();
-			SwingUtilities.invokeLater(() -> {
-				diagrammbreiteSetzen(diagrammbreite);
-				if (nudgeWindow) {
-					window.setSize(size.width, size.height);
+			host.nudgeLayoutAfterStructuralChange(this, () -> {
+				try (EditorScope scope = EditorContext.use(this)) {
+					diagrammbreiteSetzen(diagrammbreite);
+					hauptSequenzContainer.setVisible(true);
+					if (editArea != null) {
+						editArea.requestFocus();
+					}
+					scrollPane.getViewport().setViewPosition(viewPosition);
 				}
-				hauptSequenzContainer.setVisible(true);
-				if (editArea != null) {
-					editArea.requestFocus();
-				}
-				scrollPane.getViewport().setViewPosition(viewPosition);
 			});
 		}
-	}
-
-	private boolean isWindowMaximized() {
-		return frame != null && (frame.getExtendedState() & Frame.MAXIMIZED_BOTH) == Frame.MAXIMIZED_BOTH;
 	}
 
 	@Override
@@ -591,8 +662,13 @@ public class Specman extends JRootPane implements EditorI, SpaltenContainerI, Sp
 		setJMenuBar(specmanMenuBar);
 		diagramToolBar = new DiagramToolBar(this, shefEditorPane);
 		// the line spans both columns, so it also runs over the step button bar
+		Color borderColor = UIManager.getColor("Component.borderColor");
+		if (borderColor == null) {
+			Color separator = UIManager.getColor("Separator.foreground");
+			borderColor = separator != null ? separator : Color.LIGHT_GRAY;
+		}
 		contentPane.add(diagramToolBar.inScrollPane(
-			BorderFactory.createMatteBorder(0, 0, 1, 0, UIManager.getColor("Component.borderColor"))), CC.xywh(1, 1, 2, 1));
+			BorderFactory.createMatteBorder(0, 0, 1, 0, borderColor)), CC.xywh(1, 1, 2, 1));
 		updateFocusDependentActions();
 	}
 
@@ -601,7 +677,7 @@ public class Specman extends JRootPane implements EditorI, SpaltenContainerI, Sp
     	undoManager.addEdit(edit);
 	}
 
-	public static EditorI editor() { return instance; }
+	public static EditorI editor() { return EditorContext.current(); }
 
 
 	public boolean aenderungenVerfolgen() {
@@ -732,22 +808,12 @@ public class Specman extends JRootPane implements EditorI, SpaltenContainerI, Sp
 
 	@Override
 	public void openInNewInstance(String link) {
-		try {
-			SpecmanInstanceStarter.ofRunningInstance().start(link);
-		}
-		catch (IOException e) {
-			fehler("msg.hyperlink.instance.failed", e.getMessage());
-		}
+		host.openLinkInOtherEditor(this, link);
 	}
 
 	@Override
 	public void openInBrowser(String address) {
-		try {
-			Desktop.getDesktop().browse(URI.create(address));
-		}
-		catch (IOException | IllegalArgumentException | UnsupportedOperationException e) {
-			fehler("msg.hyperlink.browser.failed", address);
-		}
+		host.openInBrowser(this, address);
 	}
 
 	@Override
@@ -798,13 +864,13 @@ public class Specman extends JRootPane implements EditorI, SpaltenContainerI, Sp
 		LinkLocation relativeLocation = diagrammDatei == null ? null
 			: LinkLocation.relative(file, LinkLocation.baseDirectoryOf(diagrammDatei));
 		AtomicReference<LinkLocation> location = new AtomicReference<>();
-		new AliasDialog(frame, new ClassmanLinkAliasPanel(file, diagramId, diagramName, relativeLocation, location::set));
+		new AliasDialog(host.dialogOwner(this), new ClassmanLinkAliasPanel(file, diagramId, diagramName, relativeLocation, location::set));
 		return location.get();
 	}
 
 	@Override
 	public LinkedChangesAnswer askAboutLinkedChanges(int count, String changeSetName) {
-		return LinkedChangesDialog.ask(frame, count, changeSetName);
+		return LinkedChangesDialog.ask(host.dialogOwner(this), count, changeSetName);
 	}
 
 	/** Called while Specman is being constructed. Overrides must not depend on their own fields. */
@@ -818,12 +884,12 @@ public class Specman extends JRootPane implements EditorI, SpaltenContainerI, Sp
 
   @Override
   public void openAliases() {
-    new AliasListDialog(frame, new AliasListPanel());
+    new AliasListDialog(host.dialogOwner(this), new AliasListPanel());
   }
 
   @Override
   public void openSettings() {
-    new SettingsDialog(frame).setVisible(true);
+    new SettingsDialog(host.dialogOwner(this)).setVisible(true);
     diagramToolBar.reloadFileSettings();
     checkWorkingCopyNow();
   }
@@ -838,7 +904,7 @@ public class Specman extends JRootPane implements EditorI, SpaltenContainerI, Sp
   @Override
   public MetaTagConfigsEditor openMetaTagConfigs() {
     MetaTagConfigsEditor metaTagConfigsEditor = newMetaTagConfigsEditor();
-    new MetaTagConfigsDialog(frame, metaTagConfigsEditor);
+    new MetaTagConfigsDialog(host.dialogOwner(this), metaTagConfigsEditor);
     return metaTagConfigsEditor;
   }
 
@@ -849,7 +915,7 @@ public class Specman extends JRootPane implements EditorI, SpaltenContainerI, Sp
 
   @Override
   public MetaTagConfig editMetaTagConfig(MetaTagConfig existing, boolean nameEditable, Predicate<String> isNameTaken) {
-    return new MetaTagConfigEditDialog(frame, existing, nameEditable, isNameTaken).showAndGet();
+    return new MetaTagConfigEditDialog(host.dialogOwner(this), existing, nameEditable, isNameTaken).showAndGet();
   }
 
   @Override
@@ -910,7 +976,9 @@ public class Specman extends JRootPane implements EditorI, SpaltenContainerI, Sp
 
   @Override
   public void notifyWorkingCopyInitialized(long timestamp) {
-    autoLoad.workingCopyInitialized(timestamp);
+    if (autoLoad != null) {
+      autoLoad.workingCopyInitialized(timestamp);
+    }
   }
 
 	@Override

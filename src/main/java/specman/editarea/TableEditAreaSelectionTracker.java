@@ -118,6 +118,10 @@ public class TableEditAreaSelectionTracker implements MouseListener, MouseMotion
 
   @Override
   public boolean dispatchKeyEvent(KeyEvent e) {
+    if (!GraphicsEnvironment.isHeadless() && !editArea.isShowing()) {
+      resetSelection();
+      return false;
+    }
     if (e.getID() != KeyEvent.KEY_PRESSED || selectionOperation != Operation.RemoveTable) {
       return false;
     }

@@ -66,7 +66,7 @@ public class SanitizeCLO extends AbstractCLO {
     return EXIT_SUCCESS;
   }
 
-  private static SanitizeResult sanitize(File file) throws CLIException {
+  public static SanitizeResult sanitize(File file) throws CLIException {
     ParseOutcome outcome = readModel(file);
     DiagramModel_V002 model = outcome.model();
     new DuplicateIdValidator(model).validate();

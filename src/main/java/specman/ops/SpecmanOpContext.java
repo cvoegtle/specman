@@ -72,6 +72,9 @@ public interface SpecmanOpContext extends EditorI {
   boolean hasUnsavedChanges();
   void markAsUnsavedWorkingCopy();
   void notifyWorkingCopyInitialized(long timestamp);
+  void notifyFileSaved(File file);
+  boolean isEmbedded();
+  boolean isWorkingCopyAutoSyncEnabled();
   void zusammenklappenFuerReview();
   void alleSchritteKlappen(boolean zuklappen);
   void showMessage(String messageKey, Object... args);

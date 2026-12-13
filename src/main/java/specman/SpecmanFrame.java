@@ -39,6 +39,7 @@ public class SpecmanFrame extends JFrame {
       @Override
       public void windowClosing(WindowEvent e) {
         if (specman.confirmClose()) {
+          specman.dispose();
           dispose();
           System.exit(0);
         }
@@ -56,7 +57,10 @@ public class SpecmanFrame extends JFrame {
   private void installQuitHandler(Specman specman) {
     if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.APP_QUIT_HANDLER)) {
       Desktop.getDesktop().setQuitHandler((e, response) ->
-        handleQuitRequest(specman::confirmClose, this::dispose, response));
+        handleQuitRequest(specman::confirmClose, () -> {
+          specman.dispose();
+          dispose();
+        }, response));
     }
   }
 

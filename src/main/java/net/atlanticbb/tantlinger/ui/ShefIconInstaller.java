@@ -44,7 +44,9 @@ public final class ShefIconInstaller {
     for (AbstractButton button : toolbarButtons) {
       if (button.getAction() != null
           && button.getAction().getValue(Action.SMALL_ICON) instanceof FlatSVGIcon smallIcon) {
-        button.setIcon(smallIcon.derive(SpecmanIcons.SIZE_TOOLBAR, SpecmanIcons.SIZE_TOOLBAR));
+        FlatSVGIcon largeIcon = smallIcon.derive(SpecmanIcons.SIZE_TOOLBAR, SpecmanIcons.SIZE_TOOLBAR);
+        button.setIcon(largeIcon);
+        button.setDisabledIcon(largeIcon.getDisabledIcon());
       }
     }
   }

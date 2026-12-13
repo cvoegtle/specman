@@ -1,6 +1,9 @@
 .idea
 /target/
 /src/main/resources/specman-version.properties
+/intellij-plugin/.gradle/
+/intellij-plugin/.intellijPlatform/
+/intellij-plugin/build/
 
 # local agent files (Claude instructions, analysis output), not for the upstream repo
 CLAUDE.md

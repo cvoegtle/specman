@@ -6,6 +6,7 @@ import specman.undo.UndoableSpaltenbreiteAngepasst;
 
 import javax.swing.JPanel;
 import java.awt.Cursor;
+import java.awt.KeyEventDispatcher;
 import java.awt.KeyboardFocusManager;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
@@ -20,6 +21,7 @@ public class SpaltenResizer extends JPanel implements MouseListener {
 	final SpaltenContainerI container;
 	final int spalte;
 	static Cursor leftRightCursor;
+	private KeyEventDispatcher escapeDispatcher;
 
 	public SpaltenResizer(SpaltenContainerI container) {
 		this(container, 0);
@@ -36,19 +38,41 @@ public class SpaltenResizer extends JPanel implements MouseListener {
 			@Override public void mouseDragged(MouseEvent e) {
 				if (!dragCancelled) {
 					dragX = e.getX();
+					registerEscapeDispatcher();
 					editor().vertikalLinieSetzen(dragX, SpaltenResizer.this);
 				}
 			}
 		});
-		KeyboardFocusManager.getCurrentKeyboardFocusManager().addKeyEventDispatcher(e -> {
+	}
+
+	private void registerEscapeDispatcher() {
+		if (escapeDispatcher != null) {
+			return;
+		}
+		escapeDispatcher = e -> {
 			if (e.getID() == KeyEvent.KEY_PRESSED && e.getKeyCode() == KeyEvent.VK_ESCAPE && dragX != null) {
 				dragX = null;
 				dragCancelled = true;
+				unregisterEscapeDispatcher();
 				editor().vertikalLinieSetzen(0, null);
 				return true;
 			}
 			return false;
-		});
+		};
+		KeyboardFocusManager.getCurrentKeyboardFocusManager().addKeyEventDispatcher(escapeDispatcher);
+	}
+
+	private void unregisterEscapeDispatcher() {
+		if (escapeDispatcher != null) {
+			KeyboardFocusManager.getCurrentKeyboardFocusManager().removeKeyEventDispatcher(escapeDispatcher);
+			escapeDispatcher = null;
+		}
+	}
+
+	@Override
+	public void removeNotify() {
+		unregisterEscapeDispatcher();
+		super.removeNotify();
 	}
 
 	private Cursor createLeftRightCursor() {
@@ -65,6 +89,7 @@ public class SpaltenResizer extends JPanel implements MouseListener {
   @Override
   public void mouseReleased(MouseEvent e) {
       dragCancelled = false;
+      unregisterEscapeDispatcher();
       if (dragX != null) {
         int ermoeglichteVeraenderung = container.spaltenbreitenAnpassenNachMausDragging(e.getX(), spalte);
         if (ermoeglichteVeraenderung != 0) {

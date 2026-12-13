@@ -13,6 +13,7 @@ public class CatchLinkDialog extends JDialog {
 
     public CatchLinkDialog(Frame parent, CatchLinkPanel panel) {
         super(parent, CatchLinkPanel.title());
+        EditorContext.tagWindow(this, Specman.editor());
         panel.onClose(() -> setVisible(false));
         getContentPane().add(panel);
         pack();

@@ -1,0 +1,41 @@
+<idea-plugin>
+    <id>de.specman.editor</id>
+    <name>Specman</name>
+    <vendor>Specman</vendor>
+
+    <depends>com.intellij.modules.platform</depends>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <fileType
+            name="Specman Diagram"
+            language="TEXT"
+            implementationClass="specman.intellij.NsdFileType"
+            fieldName="INSTANCE"
+            extensions="nsd"/>
+
+        <fileEditorProvider implementation="specman.intellij.SpecmanFileEditorProvider"/>
+
+        <notificationGroup
+            id="Specman"
+            displayType="BALLOON"/>
+    </extensions>
+
+    <actions>
+        <action
+            id="Specman.NewNsdFile"
+            class="specman.intellij.NewNsdFileAction"
+            text="Specman Specification (.nsd)"
+            description="Create a new Specman specification diagram (.nsd)">
+            <add-to-group group-id="NewGroup" anchor="last"/>
+        </action>
+
+        <action
+            id="Specman.SanitizeNsdFile"
+            class="specman.intellij.SanitizeNsdFileAction"
+            text="Sanitize Specman File"
+            description="Validate, renumber steps, and synchronize step links in this .nsd file">
+            <add-to-group group-id="ProjectViewPopupMenu" anchor="last"/>
+            <add-to-group group-id="EditorPopupMenu" anchor="last"/>
+        </action>
+    </actions>
+</idea-plugin>

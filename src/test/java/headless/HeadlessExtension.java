@@ -59,6 +59,9 @@ public class HeadlessExtension implements BeforeAllCallback, BeforeEachCallback,
 
   @Override
   public void afterEach(ExtensionContext context) throws BackingStoreException {
+    if (specman != null) {
+      specman.dispose();
+    }
     LinkAliases.useNode(null);
     testPreferences.removeNode();
   }
