@@ -362,12 +362,53 @@ public class TextEditArea extends JEditorPane implements EditArea<TextEditAreaMo
     public boolean aenderungsStilGesetzt() {
         StyledEditorKit k = (StyledEditorKit) getEditorKit();
         MutableAttributeSet inputAttributes = k.getInputAttributes();
-        Object currentTextDecoration = inputAttributes.getAttribute(CSS.Attribute.TEXT_DECORATION);
-        if (currentTextDecoration != null && currentTextDecoration.toString().equals(INDIKATOR_GELOESCHT_MARKIERT)) {
+        if (hasStrikeThroughAttribute(inputAttributes) || hasNestedInlineBackground(inputAttributes)) {
             return false;
         }
         Object currentBackgroundColorValue = inputAttributes.getAttribute(CSS.Attribute.BACKGROUND_COLOR);
-        return (currentBackgroundColorValue != null && currentBackgroundColorValue.toString().equalsIgnoreCase(changeset().textHtmlColor()));
+        if (currentBackgroundColorValue != null) {
+            return currentBackgroundColorValue.toString().equalsIgnoreCase(changeset().textHtmlColor());
+        }
+        Object swingBackground = inputAttributes.getAttribute(StyleConstants.Background);
+        return changeset().textColor().equals(swingBackground);
+    }
+
+    /**
+     * Ensures the editor kit's input attributes carry the active changeset's background and no
+     * strikethrough, clearing any stale background or deletion attributes (including nested inline
+     * {@code <span style="background-color: ...">}) copied from surrounding runs on caret moves.
+     */
+    public void ensureChangeInputAttributes() {
+        if (!aenderungsStilGesetzt()) {
+            StyledEditorKit k = (StyledEditorKit) getEditorKit();
+            MutableAttributeSet inputAttributes = k.getInputAttributes();
+            stripBackgroundAndDeletionAttributes(inputAttributes);
+            inputAttributes.addAttributes(changeset().textBackground());
+        }
+    }
+
+    /**
+     * In Swing's {@link JEditorPane#replaceSelection(String)}, {@link AbstractDocument#replace} passes the
+     * editor kit's live mutable {@code inputAttributes} across {@code remove} and {@code insertString}.
+     * Removing a non-empty selection fires a caret update that lets {@code StyledEditorKit}'s
+     * {@code AttributeTracker} overwrite {@code inputAttributes} in place with the surrounding element's
+     * attributes, dropping the change-mode background on the inserted text. Removing first and restoring
+     * change input attributes before inserting prevents that overwrite.
+     */
+    @Override
+    public void replaceSelection(String content) {
+        if (isTrackingChanges() && content != null && !content.isEmpty()) {
+            if (getSelectionStart() != getSelectionEnd()) {
+                try (UndoRecording ur = editor().composeUndo()) {
+                    super.replaceSelection("");
+                    ensureChangeInputAttributes();
+                    super.replaceSelection(content);
+                }
+                return;
+            }
+            ensureChangeInputAttributes();
+        }
+        super.replaceSelection(content);
     }
 
     public WrappedPosition getWrappedCaretPosition() {

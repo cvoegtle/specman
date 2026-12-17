@@ -19,6 +19,7 @@ import static common.UiInputConventions.isDeleteKey;
 import static common.UiInputConventions.isMenuShortcutDown;
 import static common.UiInputConventions.isPopupTrigger;
 import static common.UiInputConventions.isPrimaryButton;
+import static common.UiInputConventions.isPrintableKeyTyped;
 import static common.UiInputConventions.isRefreshKey;
 import static common.UiInputConventions.isShortcut;
 import static common.UiInputConventions.menuShortcut;
@@ -263,6 +264,33 @@ class UiInputConventionsTest {
     assertEquals("msg.plain", platformKey("msg.plain", available::contains));
   }
 
+  @Test
+  void printableKeyTypedMatchesPlatformModifierRules() {
+    switchOs("Mac OS X");
+    assertTrue(isPrintableKeyTyped(keyTyped('a', 0)));
+    assertTrue(isPrintableKeyTyped(keyTyped('A', InputEvent.SHIFT_DOWN_MASK)));
+    assertTrue(isPrintableKeyTyped(keyTyped(' ', 0)));
+    assertTrue(isPrintableKeyTyped(keyTyped('@', InputEvent.ALT_DOWN_MASK)));
+    assertFalse(isPrintableKeyTyped(keyTyped('c', InputEvent.META_DOWN_MASK)));
+    assertFalse(isPrintableKeyTyped(keyTyped('c', InputEvent.CTRL_DOWN_MASK)));
+    assertFalse(isPrintableKeyTyped(keyTyped('\b', 0)));
+    assertFalse(isPrintableKeyTyped(keyTyped('\n', 0)));
+    assertFalse(isPrintableKeyTyped(keyTyped((char) 0x7F, 0)));
+    assertFalse(isPrintableKeyTyped(keyEvent(KeyEvent.VK_SHIFT, InputEvent.SHIFT_DOWN_MASK)));
+
+    switchOs("Windows 11");
+    assertTrue(isPrintableKeyTyped(keyTyped('a', 0)));
+    assertTrue(isPrintableKeyTyped(keyTyped('A', InputEvent.SHIFT_DOWN_MASK)));
+    assertTrue(isPrintableKeyTyped(keyTyped('@', InputEvent.CTRL_DOWN_MASK | InputEvent.ALT_DOWN_MASK)));
+    assertTrue(isPrintableKeyTyped(keyTyped('@', InputEvent.ALT_GRAPH_DOWN_MASK)));
+    assertFalse(isPrintableKeyTyped(keyTyped('@', InputEvent.ALT_DOWN_MASK)));
+    assertFalse(isPrintableKeyTyped(keyTyped('\u0003', InputEvent.CTRL_DOWN_MASK)));
+    assertFalse(isPrintableKeyTyped(keyTyped('c', InputEvent.CTRL_DOWN_MASK)));
+    assertFalse(isPrintableKeyTyped(keyTyped('c', InputEvent.META_DOWN_MASK)));
+    assertFalse(isPrintableKeyTyped(keyTyped('\b', 0)));
+    assertFalse(isPrintableKeyTyped(keyTyped((char) 0x7F, 0)));
+  }
+
   private static void switchOs(String osName) {
     System.setProperty("os.name", osName);
     UiInputConventions.reinitialize();
@@ -274,5 +302,9 @@ class UiInputConventionsTest {
 
   private KeyEvent keyEvent(int keyCode, int modifiersEx) {
     return new KeyEvent(target, KeyEvent.KEY_PRESSED, 0L, modifiersEx, keyCode, KeyEvent.CHAR_UNDEFINED);
+  }
+
+  private KeyEvent keyTyped(char keyChar, int modifiersEx) {
+    return new KeyEvent(target, KeyEvent.KEY_TYPED, 0L, modifiersEx, KeyEvent.VK_UNDEFINED, keyChar);
   }
 }

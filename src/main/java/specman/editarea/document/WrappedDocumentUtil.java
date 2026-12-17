@@ -3,11 +3,18 @@ package specman.editarea.document;
 import specman.ChangeSet;
 
 import javax.swing.text.AttributeSet;
+import javax.swing.text.MutableAttributeSet;
+import javax.swing.text.SimpleAttributeSet;
 import javax.swing.text.StyleConstants;
 import javax.swing.text.html.CSS;
 import javax.swing.text.html.HTML;
+import java.util.ArrayList;
+import java.util.Enumeration;
+import java.util.List;
+import java.util.Locale;
 
 import static specman.ChangeSet.STEPNUMBER_LINK_COLOR;
+import static specman.graphics.Styles.INDIKATOR_GELOESCHT_MARKIERT;
 
 public class WrappedDocumentUtil {
 
@@ -75,5 +82,197 @@ public class WrappedDocumentUtil {
   static String getBackgroundColorFromElement(WrappedElement element) {
     Object backgroundColorValue = element.getAttributes().getAttribute(CSS.Attribute.BACKGROUND_COLOR);
     return backgroundColorValue != null ? backgroundColorValue.toString() : null;
+  }
+
+  /**
+   * Removes background-color and deletion-strikethrough attributes from {@code attrs}, including
+   * inline CSS {@code style="background-color: ..."} nested inside tag attributes such as
+   * {@link HTML.Tag#SPAN} (which otherwise shadow {@link CSS.Attribute#BACKGROUND_COLOR} when
+   * Swing's {@code StyleSheet} computes view attributes for painting). Empty {@code <span>}
+   * attributes left behind after stripping are removed completely, while other decorations
+   * such as underline are preserved.
+   */
+  public static void stripBackgroundAndDeletionAttributes(MutableAttributeSet attrs) {
+    attrs.removeAttribute(CSS.Attribute.BACKGROUND_COLOR);
+    attrs.removeAttribute(StyleConstants.Background);
+    attrs.removeAttribute(StyleConstants.StrikeThrough);
+    attrs.removeAttribute(HTML.Tag.STRIKE);
+    attrs.removeAttribute(HTML.Tag.S);
+    removeLineThroughDecoration(attrs);
+
+    List<Object> keys = new ArrayList<>();
+    for (Enumeration<?> names = attrs.getAttributeNames(); names.hasMoreElements(); ) {
+      keys.add(names.nextElement());
+    }
+    for (Object key : keys) {
+      if (key == AttributeSet.ResolveAttribute) {
+        continue;
+      }
+      Object value = attrs.getAttribute(key);
+      if (value instanceof AttributeSet nested) {
+        SimpleAttributeSet cleanedNested = new SimpleAttributeSet(nested);
+        cleanedNested.removeAttribute(CSS.Attribute.BACKGROUND_COLOR);
+        cleanedNested.removeAttribute(StyleConstants.Background);
+        cleanedNested.removeAttribute(StyleConstants.StrikeThrough);
+        removeLineThroughDecoration(cleanedNested);
+        Object styleObj = cleanedNested.getAttribute(HTML.Attribute.STYLE);
+        if (styleObj != null) {
+          String cleanedStyle = stripBackgroundAndLineThroughFromCss(styleObj.toString());
+          if (cleanedStyle.isEmpty()) {
+            cleanedNested.removeAttribute(HTML.Attribute.STYLE);
+          }
+          else {
+            cleanedNested.addAttribute(HTML.Attribute.STYLE, cleanedStyle);
+          }
+        }
+        if (key == HTML.Tag.SPAN && cleanedNested.getAttributeCount() == 0) {
+          attrs.removeAttribute(key);
+        }
+        else {
+          attrs.addAttribute(key, cleanedNested);
+        }
+      }
+    }
+  }
+
+  /**
+   * Removes {@code line-through} from {@link CSS.Attribute#TEXT_DECORATION} on {@code attrs},
+   * preserving underline via {@link StyleConstants#setUnderline} when both were combined.
+   */
+  public static void removeLineThroughDecoration(MutableAttributeSet attrs) {
+    Object textDecoration = attrs.getAttribute(CSS.Attribute.TEXT_DECORATION);
+    if (textDecoration != null && containsLineThrough(textDecoration.toString())) {
+      boolean keepUnderline = StyleConstants.isUnderline(attrs)
+        || textDecoration.toString().toLowerCase(Locale.ROOT).contains("underline");
+      attrs.removeAttribute(CSS.Attribute.TEXT_DECORATION);
+      if (keepUnderline) {
+        StyleConstants.setUnderline(attrs, true);
+      }
+    }
+  }
+
+  /**
+   * @return {@code true} if {@code attrs} carries any strikethrough attribute (top-level or nested).
+   */
+  public static boolean hasStrikeThroughAttribute(AttributeSet attrs) {
+    if (StyleConstants.isStrikeThrough(attrs)
+        || attrs.isDefined(HTML.Tag.STRIKE)
+        || attrs.isDefined(HTML.Tag.S)) {
+      return true;
+    }
+    Object textDecoration = attrs.getAttribute(CSS.Attribute.TEXT_DECORATION);
+    if (textDecoration != null && containsLineThrough(textDecoration.toString())) {
+      return true;
+    }
+    for (Enumeration<?> names = attrs.getAttributeNames(); names.hasMoreElements(); ) {
+      Object key = names.nextElement();
+      if (key == AttributeSet.ResolveAttribute) {
+        continue;
+      }
+      Object value = attrs.getAttribute(key);
+      if (value instanceof AttributeSet nested) {
+        if (StyleConstants.isStrikeThrough(nested)) {
+          return true;
+        }
+        Object nestedDeco = nested.getAttribute(CSS.Attribute.TEXT_DECORATION);
+        if (nestedDeco != null && containsLineThrough(nestedDeco.toString())) {
+          return true;
+        }
+        Object styleObj = nested.getAttribute(HTML.Attribute.STYLE);
+        if (styleObj != null && cssStyleHasLineThrough(styleObj.toString())) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  /**
+   * @return {@code true} if {@code attrs} contains a nested tag (such as {@code <span>}) carrying
+   * an inline {@code background-color} or {@code background} style that would mask a change-mode background.
+   */
+  public static boolean hasNestedInlineBackground(AttributeSet attrs) {
+    for (Enumeration<?> names = attrs.getAttributeNames(); names.hasMoreElements(); ) {
+      Object key = names.nextElement();
+      if (key == AttributeSet.ResolveAttribute) {
+        continue;
+      }
+      Object value = attrs.getAttribute(key);
+      if (value instanceof AttributeSet nested) {
+        if (nested.isDefined(CSS.Attribute.BACKGROUND_COLOR) || nested.isDefined(StyleConstants.Background)) {
+          return true;
+        }
+        Object styleObj = nested.getAttribute(HTML.Attribute.STYLE);
+        if (styleObj != null && cssStyleHasBackground(styleObj.toString())) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  private static boolean containsLineThrough(String decorationValue) {
+    return decorationValue.toLowerCase(Locale.ROOT).contains(INDIKATOR_GELOESCHT_MARKIERT);
+  }
+
+  private static boolean cssStyleHasBackground(String style) {
+    for (String declaration : style.split(";")) {
+      int colon = declaration.indexOf(':');
+      if (colon >= 0) {
+        String prop = declaration.substring(0, colon).trim().toLowerCase(Locale.ROOT);
+        if (prop.equals("background-color") || prop.equals("background")) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  private static boolean cssStyleHasLineThrough(String style) {
+    for (String declaration : style.split(";")) {
+      int colon = declaration.indexOf(':');
+      if (colon >= 0) {
+        String prop = declaration.substring(0, colon).trim().toLowerCase(Locale.ROOT);
+        String val = declaration.substring(colon + 1).trim();
+        if (prop.equals("text-decoration") && containsLineThrough(val)) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  private static String stripBackgroundAndLineThroughFromCss(String style) {
+    List<String> kept = new ArrayList<>();
+    for (String declaration : style.split(";")) {
+      String trimmed = declaration.trim();
+      if (trimmed.isEmpty()) {
+        continue;
+      }
+      int colon = trimmed.indexOf(':');
+      if (colon < 0) {
+        continue;
+      }
+      String prop = trimmed.substring(0, colon).trim().toLowerCase(Locale.ROOT);
+      String rawVal = trimmed.substring(colon + 1).trim();
+      if (prop.equals("background-color") || prop.equals("background")) {
+        continue;
+      }
+      if (prop.equals("text-decoration") && containsLineThrough(rawVal)) {
+        List<String> decoTokens = new ArrayList<>();
+        for (String token : rawVal.split("[,\\s]+")) {
+          String t = token.trim();
+          if (!t.isEmpty() && !t.equalsIgnoreCase(INDIKATOR_GELOESCHT_MARKIERT)) {
+            decoTokens.add(t);
+          }
+        }
+        if (!decoTokens.isEmpty()) {
+          kept.add("text-decoration: " + String.join(" ", decoTokens));
+        }
+        continue;
+      }
+      kept.add(trimmed);
+    }
+    return String.join("; ", kept);
   }
 }

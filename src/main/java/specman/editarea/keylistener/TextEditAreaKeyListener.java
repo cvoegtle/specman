@@ -2,7 +2,9 @@ package specman.editarea.keylistener;
 
 import specman.editarea.TextEditArea;
 import specman.editarea.focusmover.CrossEditAreaFocusMoverFromText;
+import specman.undo.manager.UndoRecording;
 
+import javax.swing.SwingUtilities;
 import javax.swing.text.MutableAttributeSet;
 import javax.swing.text.StyleConstants;
 import javax.swing.text.StyledEditorKit;
@@ -10,8 +12,10 @@ import javax.swing.text.html.CSS;
 import java.awt.event.KeyEvent;
 import java.awt.event.KeyListener;
 
+import static common.UiInputConventions.isPrintableKeyTyped;
 import static common.UiInputConventions.isShortcut;
-import static specman.ChangeSet.changeset;
+import static specman.Specman.editor;
+import static specman.editarea.document.WrappedDocumentUtil.removeLineThroughDecoration;
 import static specman.graphics.Styles.DELETED_BACKGROUND_COLOR;
 import static specman.graphics.Styles.INDIKATOR_GELOESCHT_MARKIERT;
 import static specman.graphics.Styles.SCHRITTNUMMER_FARBE;
@@ -93,20 +97,33 @@ public class TextEditAreaKeyListener extends AbstractKeyHandler implements KeyLi
 
   @Override
   public void keyTyped(KeyEvent e) {
-    if (e.getKeyChar() == KeyEvent.VK_SPACE) {
-      keySpaceTyped(e);
-    }
-    if (e.getKeyCode() == 0) {
-      // This is indicator for some control action like copy or paste rather than entering or deleting text.
-      // In this case we skip the following special behaviour logic. Control actions should have already
-      // been handled in keyPressed().
+    if (e.isConsumed() || !isPrintableKeyTyped(e)) {
       return;
     }
     if (shouldPreventActionInsideStepnumberLink()) {
       e.consume();
       return;
     }
-    markSelectedTextAsDeletedInModificationMode();
+    boolean hadSelectionInChangeMode = isTrackingChanges() && getSelectionStart() != getSelectionEnd();
+    UndoRecording ur = hadSelectionInChangeMode ? editor().composeUndo() : null;
+    boolean deferClose = false;
+    try {
+      markSelectedTextAsDeletedInModificationMode();
+      if (e.getKeyChar() == KeyEvent.VK_SPACE) {
+        keySpaceTyped(e);
+      }
+      deferClose = ur != null && !e.isConsumed();
+    }
+    finally {
+      if (ur != null) {
+        if (deferClose) {
+          SwingUtilities.invokeLater(ur::close);
+        }
+        else {
+          ur.close();
+        }
+      }
+    }
   }
 
   @Override
@@ -119,22 +136,15 @@ public class TextEditAreaKeyListener extends AbstractKeyHandler implements KeyLi
       // Remove explicit color attributes rather than setting white/black values —
       // positively setting colors would clutter the HTML with spurious span/font elements.
       inputAttributes.removeAttribute(CSS.Attribute.BACKGROUND_COLOR);
+      inputAttributes.removeAttribute(StyleConstants.Background);
       inputAttributes.removeAttribute(CSS.Attribute.COLOR);
-      StyleConstants.setStrikeThrough(inputAttributes, false);
+      removeLineThroughDecoration(inputAttributes);
+      inputAttributes.removeAttribute(StyleConstants.StrikeThrough);
     }
   }
 
   public void aenderungsStilSetzenWennNochNichtVorhanden() {
-    // Durch die folgende If-Abfrage verhindert man, dass die als geändert
-    // markierten Buchstaben alle einzelne Elements werden.
-    // Wenn an der aktuellen Position schon gelbe Hintegrundfarbe
-    // eingestellt ist, dann Ändern wir den aktuellen Style gar nicht mehr.
-    if (!aenderungsStilGesetzt() && !stepnumberLinkNormalStyleSetAt(getWrappedCaretPosition())) {
-      StyledEditorKit k = getEditorKit();
-      MutableAttributeSet inputAttributes = k.getInputAttributes();
-      StyleConstants.setStrikeThrough(inputAttributes, false); // Falls noch Gelöscht-Stil herrschte
-      inputAttributes.addAttributes(changeset().textBackground());
-    }
+    textArea.ensureChangeInputAttributes();
   }
 
   public boolean ganzerSchrittGeloeschtStilGesetzt() {
