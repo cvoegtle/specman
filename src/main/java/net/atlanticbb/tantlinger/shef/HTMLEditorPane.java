@@ -110,12 +110,33 @@ public class HTMLEditorPane extends JPanel
   private CaretListener caretHandler = new CaretHandler();
 
   private UndoManager centralUndoManager;
+  private Action undoAction;
+  private Action redoAction;
+  private final List<Document> registeredDocuments = new ArrayList<>();
+
 
   public HTMLEditorPane(UndoManager centralUndoManager)
   {
     this.centralUndoManager = centralUndoManager;
     CompoundUndoManager.setCentralUndoManager(centralUndoManager);
+    this.undoAction = CompoundUndoManager.createUndoAction(centralUndoManager);
+    this.redoAction = CompoundUndoManager.createRedoAction(centralUndoManager);
     initUI();
+  }
+
+  public void updateUndoActions() {
+    if (centralUndoManager != null) {
+      undoAction.setEnabled(centralUndoManager.canUndo());
+      redoAction.setEnabled(centralUndoManager.canRedo());
+    }
+  }
+
+  public void dispose() {
+    for (Document doc : registeredDocuments) {
+      CompoundUndoManager.unregisterDocument(doc);
+    }
+    registeredDocuments.clear();
+    focusedEditor = null;
   }
 
   private void initUI()
@@ -166,6 +187,7 @@ public class HTMLEditorPane extends JPanel
     ActionList paraActions = new ActionList("paraActions");
     ActionList fontSizeActions = new ActionList("fontSizeActions");
     ActionList editActions = SpecmanEditActionFactory.wrap(HTMLEditorActionFactory.createEditActionList());
+    replaceSharedUndoActions(editActions);
     Action objectPropertiesAction = new HTMLElementPropertiesAction();
 
     // create file menu
@@ -467,8 +489,24 @@ public class HTMLEditorPane extends JPanel
     ed.addCaretListener(this.caretHandler);
     ed.addFocusListener(this.focusHandler);
     HTMLDocument document = (HTMLDocument)ed.getDocument();
-    CompoundUndoManager cuh = new CompoundUndoManager(document, this.centralUndoManager != null ? this.centralUndoManager : new UndoManager());
+    CompoundUndoManager cuh = new CompoundUndoManager(
+        document,
+        this.centralUndoManager != null ? this.centralUndoManager : new UndoManager(),
+        this::updateUndoActions);
     document.addUndoableEditListener(cuh);
+    registeredDocuments.add(document);
+  }
+
+  private void replaceSharedUndoActions(ActionList editActions) {
+    for (int i = 0; i < editActions.size(); i++) {
+      Object item = editActions.get(i);
+      if (item == CompoundUndoManager.UNDO) {
+        editActions.set(i, undoAction);
+      }
+      else if (item == CompoundUndoManager.REDO) {
+        editActions.set(i, redoAction);
+      }
+    }
   }
 
   private String formatInitialText(String initialText, int orientation) {
@@ -545,6 +583,7 @@ public class HTMLEditorPane extends JPanel
       {
         JEditorPane ed = (JEditorPane)e.getComponent();
         CompoundUndoManager.updateUndo(ed.getDocument());
+        updateUndoActions();
         focusedEditor = ed;
 
         updateState();
