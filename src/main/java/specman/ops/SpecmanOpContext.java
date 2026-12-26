@@ -5,6 +5,7 @@ import specman.EditorI;
 import specman.ScrollPause;
 import specman.SpaltenResizer;
 import specman.Specman;
+import specman.SpecmanHost;
 import specman.editarea.EditContainer;
 import specman.editarea.image.SourceFileChoice;
 import specman.editarea.image.SourceFileKind;
@@ -74,6 +75,7 @@ public interface SpecmanOpContext extends EditorI {
   void notifyWorkingCopyInitialized(long timestamp);
   void notifyFileSaved(File file);
   boolean isEmbedded();
+  SpecmanHost getHost();
   boolean isWorkingCopyAutoSyncEnabled();
   void zusammenklappenFuerReview();
   void alleSchritteKlappen(boolean zuklappen);

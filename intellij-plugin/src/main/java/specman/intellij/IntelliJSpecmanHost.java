@@ -6,6 +6,11 @@ import com.intellij.notification.NotificationAction;
 import com.intellij.notification.NotificationGroupManager;
 import com.intellij.notification.NotificationType;
 import com.intellij.openapi.application.ApplicationManager;
+import com.intellij.openapi.fileChooser.FileChooser;
+import com.intellij.openapi.fileChooser.FileChooserDescriptor;
+import com.intellij.openapi.fileChooser.FileChooserFactory;
+import com.intellij.openapi.fileChooser.FileSaverDescriptor;
+import com.intellij.openapi.fileChooser.FileSaverDialog;
 import com.intellij.openapi.fileEditor.FileEditor;
 import com.intellij.openapi.fileEditor.FileEditorManager;
 import com.intellij.openapi.project.Project;
@@ -13,6 +18,7 @@ import com.intellij.openapi.ui.Messages;
 import com.intellij.openapi.vfs.LocalFileSystem;
 import com.intellij.openapi.vfs.VfsUtil;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.openapi.vfs.VirtualFileWrapper;
 import com.intellij.openapi.wm.WindowManager;
 import specman.Specman;
 import specman.SpecmanHost;
@@ -24,9 +30,11 @@ import specman.link.suggester.FileSuggester;
 
 import javax.swing.JScrollPane;
 import javax.swing.SwingUtilities;
+import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Window;
 import java.io.File;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.function.Consumer;
 
@@ -129,6 +137,67 @@ final class IntelliJSpecmanHost implements SpecmanHost {
   @Override
   public void openInBrowser(Specman specman, String address) {
     BrowserUtil.browse(address);
+  }
+
+  @Override
+  public File chooseOpenFile(Component parent, String title, File initialDirectory, File suggestedFile,
+                             boolean acceptAllFilter, String filterDescription, String... extensions) {
+    FileChooserDescriptor descriptor = new FileChooserDescriptor(true, false, false, false, false, false);
+    if (title != null && !title.isBlank()) {
+      descriptor.setTitle(title);
+    }
+    if (extensions != null && extensions.length > 0) {
+      String label = (filterDescription != null && !filterDescription.isBlank())
+          ? filterDescription
+          : String.join(", ", extensions);
+      descriptor.withExtensionFilter(label, extensions);
+    }
+    VirtualFile toSelect = resolveInitialVirtualFile(suggestedFile, initialDirectory);
+    VirtualFile chosen = FileChooser.chooseFile(descriptor, parent, project, toSelect);
+    return chosen != null ? new File(chosen.getPath()) : null;
+  }
+
+  @Override
+  public File chooseSaveFile(Component parent, String title, File initialDirectory, File suggestedFile,
+                             boolean acceptAllFilter, String filterDescription, String... extensions) {
+    String effectiveTitle = (title != null && !title.isBlank()) ? title : "Save File";
+    String effectiveDescription = (filterDescription != null && !filterDescription.isBlank())
+        ? filterDescription
+        : "";
+    FileSaverDescriptor descriptor = (extensions != null && extensions.length > 0)
+        ? new FileSaverDescriptor(effectiveTitle, effectiveDescription, extensions)
+        : new FileSaverDescriptor(effectiveTitle, effectiveDescription);
+    FileSaverDialog dialog = FileChooserFactory.getInstance().createSaveFileDialog(descriptor, project);
+    Path baseDir = resolveSaveBaseDir(suggestedFile, initialDirectory);
+    String fileName = suggestedFile != null ? suggestedFile.getName() : null;
+    VirtualFileWrapper wrapper = dialog.save(baseDir, fileName);
+    return wrapper != null ? wrapper.getFile() : null;
+  }
+
+  private VirtualFile resolveInitialVirtualFile(File suggestedFile, File initialDirectory) {
+    LocalFileSystem lfs = LocalFileSystem.getInstance();
+    if (suggestedFile != null && suggestedFile.exists()) {
+      return lfs.refreshAndFindFileByIoFile(suggestedFile);
+    }
+    if (initialDirectory != null && !".".equals(initialDirectory.getPath()) && initialDirectory.exists()) {
+      return lfs.refreshAndFindFileByIoFile(initialDirectory);
+    }
+    String basePath = project.getBasePath();
+    if (basePath != null) {
+      return lfs.refreshAndFindFileByPath(basePath);
+    }
+    return null;
+  }
+
+  private Path resolveSaveBaseDir(File suggestedFile, File initialDirectory) {
+    if (suggestedFile != null && suggestedFile.getParentFile() != null && suggestedFile.getParentFile().exists()) {
+      return suggestedFile.getParentFile().toPath();
+    }
+    if (initialDirectory != null && !".".equals(initialDirectory.getPath()) && initialDirectory.exists()) {
+      return initialDirectory.toPath();
+    }
+    String basePath = project.getBasePath();
+    return basePath != null ? Path.of(basePath) : null;
   }
 
   @Override

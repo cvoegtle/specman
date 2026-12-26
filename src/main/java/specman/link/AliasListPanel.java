@@ -3,16 +3,16 @@ package specman.link;
 import com.formdev.flatlaf.util.UIScale;
 import com.jgoodies.forms.factories.CC;
 import com.jgoodies.forms.layout.FormLayout;
+import common.ThemedFileChoosers;
+import specman.Specman;
 import specman.graphics.Styles;
 import specman.i18n.IButton;
-import specman.i18n.IFileNameExtensionFilter;
 import specman.i18n.IHeaderPanel;
 import specman.link.LinkAliases.Entry;
 
 import javax.swing.AbstractAction;
 import javax.swing.DefaultCellEditor;
 import javax.swing.JButton;
-import javax.swing.JFileChooser;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
@@ -190,11 +190,12 @@ public class AliasListPanel extends JPanel {
   }
 
   private File askUserForFile(File current) {
-    JFileChooser chooser = new JFileChooser(current.getParentFile());
-    chooser.setSelectedFile(current);
-    chooser.setDialogTitle(i18n("dialog.link.aliases.choose.file"));
-    chooser.setFileFilter(new IFileNameExtensionFilter("msg.filter.diagrams", "nsd"));
-    return chooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION ? chooser.getSelectedFile() : null;
+    String title = i18n("dialog.link.aliases.choose.file");
+    String filter = i18n("msg.filter.diagrams");
+    if (Specman.editor() instanceof Specman specman) {
+      return specman.getHost().chooseOpenFile(this, title, current.getParentFile(), current, true, filter, "nsd");
+    }
+    return ThemedFileChoosers.showOpenDialog(this, title, current.getParentFile(), current, true, filter, "nsd");
   }
 
   private void save() {

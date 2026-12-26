@@ -1,4 +1,4 @@
-// {"specmanVersion":"1.4.0","modelType":"specman.model.v002.DiagramModel_V002"}
+// {"specmanVersion":"1.7.0","modelType":"specman.model.v002.DiagramModel_V002"}
 // Specman: frame0
 // Format defined by grammar: SpecmanModel_V002.g4
 // Step numbers (first parameter of each step): unique diagram-wide; referenced by catch blocks and step links in text; sanitizer renumbers consistently
@@ -6,7 +6,8 @@
 // markups=[...] fields: change-tracking annotations, maintained by Specman
 // image(..., type=png) { [base64:...] } blocks: embedded binary image data (base64-encoded)
 // image(..., type=plantuml) { `...` } blocks: PlantUML source of a diagram, Specman renders the picture from it
-// backup=(changeset, `...`) in a plantuml image: source from before that change set changed it, maintained by Specman, leave it alone
+// image(..., type=classman) { `...` } blocks: Classman class diagram source, Specman renders the picture from it
+// backup=(changeset, `...`) in a plantuml image: source from before that change set changed it, maintained by Specman, leave it alone (a classman image carries its change marks in its source)
 
 settings {
     width=840
@@ -42,7 +43,7 @@ Specification `) {
 
 mainSequence {
     subsequence(1, 462b3772, `<b><span style="background-color: rgba(255, 255, 255, 0.0)"><font color="#000000">Read 
-    vocabulary</font></span></b>`, plain=`Read vocabulary`, shade=#ffffff) {
+    Das ist meine &#196;nderung vocabulary</font></span></b>`, plain=`Read Das ist meine Änderung vocabulary`, shade=#ffffff) {
         simple(1.1, b5c6f47e, `<div>
       The system reads the file with the words of the vocabulary
     </div>

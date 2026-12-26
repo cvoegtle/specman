@@ -1,5 +1,6 @@
 package specman.menubar;
 
+import common.ThemeColors;
 import net.atlanticbb.tantlinger.shef.HTMLEditorPane;
 import org.jetbrains.annotations.NotNull;
 import specman.graphics.IconReader;
@@ -10,6 +11,7 @@ import specman.ops.SpecmanOpContext;
 
 import javax.swing.*;
 import java.awt.Color;
+import java.awt.Graphics;
 import java.awt.event.KeyEvent;
 import java.io.File;
 
@@ -36,7 +38,6 @@ public class SpecmanMenuBar extends JMenuBar {
 
   public SpecmanMenuBar(SpecmanOpContext context, HTMLEditorPane shefEditorPane) {
     recentFiles = new RecentFiles();
-    setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, borderColor()));
 
     JMenu fileMenu = createFileMenu(context);
     add(fileMenu);
@@ -44,15 +45,60 @@ public class SpecmanMenuBar extends JMenuBar {
     add(shefEditorPane.getEditMenu());
     add(shefEditorPane.getFormatMenu());
     add(shefEditorPane.getInsertMenu());
+    applyTheme();
+  }
+
+  @Override
+  public void updateUI() {
+    super.updateUI();
+    applyTheme();
+  }
+
+  @Override
+  public JMenu add(JMenu c) {
+    JMenu added = super.add(c);
+    if (!ThemeColors.isFlatLaf()) {
+      styleTopLevelMenu(added);
+    }
+    return added;
+  }
+
+  @Override
+  protected void paintComponent(Graphics g) {
+    if (ThemeColors.isFlatLaf()) {
+      super.paintComponent(g);
+      return;
+    }
+    g.setColor(menuBarBackground());
+    g.fillRect(0, 0, getWidth(), getHeight());
+  }
+
+  private void applyTheme() {
+    setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, borderColor()));
+    if (!ThemeColors.isFlatLaf()) {
+      setOpaque(true);
+      setBackground(menuBarBackground());
+      for (int i = 0; i < getMenuCount(); i++) {
+        JMenu menu = getMenu(i);
+        if (menu != null) {
+          styleTopLevelMenu(menu);
+        }
+      }
+    }
+  }
+
+  private static void styleTopLevelMenu(JMenu menu) {
+    menu.setOpaque(false);
+    menu.setBackground(menuBarBackground());
+    menu.setForeground(ThemeColors.labelForeground());
+  }
+
+  private static Color menuBarBackground() {
+    return ThemeColors.panelBackground();
   }
 
   private static Color borderColor() {
-    Color color = UIManager.getColor("Component.borderColor");
-    if (color != null) {
-      return color;
-    }
-    Color separator = UIManager.getColor("Separator.foreground");
-    return separator != null ? separator : Color.LIGHT_GRAY;
+    return ThemeColors.borderColor();
   }
 
   private @NotNull JMenu createFileMenu(SpecmanOpContext context) {

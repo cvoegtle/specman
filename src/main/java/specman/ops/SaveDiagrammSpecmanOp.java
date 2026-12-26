@@ -30,12 +30,12 @@ public class SaveDiagrammSpecmanOp extends AbstractSpecmanOp {
       File previousFile = getDiagrammDatei();
       if (getDiagrammDatei() == null || dateiauswahlErzwingen) {
         File verzeichnis = (getDiagrammDatei() != null) ? getDiagrammDatei().getParentFile() : null;
-        JFileChooser fileChooser = new JFileChooser(verzeichnis);
-        fileChooser.setFileFilter(new IFileNameExtensionFilter("msg.filter.diagrams", "nsd"));
-        if (fileChooser.showSaveDialog(getScrollPane()) != JFileChooser.APPROVE_OPTION) {
+        File selected = context().getHost().chooseSaveFile(
+            getScrollPane(), null, verzeichnis, null, true, i18n("msg.filter.diagrams"), "nsd");
+        if (selected == null) {
           return;
         }
-        String ausgewaehlterDateiname = fileChooser.getSelectedFile().getAbsolutePath();
+        String ausgewaehlterDateiname = selected.getAbsolutePath();
         if (!ausgewaehlterDateiname.endsWith(PROJEKTDATEI_EXTENSION)) {
           ausgewaehlterDateiname += PROJEKTDATEI_EXTENSION;
         }

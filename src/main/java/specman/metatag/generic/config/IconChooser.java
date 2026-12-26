@@ -1,14 +1,14 @@
 package specman.metatag.generic.config;
 
+import common.ThemedFileChoosers;
+import specman.Specman;
 import specman.graphics.SvgIcon;
 import specman.i18n.IButton;
-import specman.i18n.IFileNameExtensionFilter;
 
 import javax.swing.Box;
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
-import javax.swing.JFileChooser;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
@@ -114,12 +114,18 @@ class IconChooser extends JPanel {
   }
 
   private void chooseIcon() {
-    JFileChooser chooser = new JFileChooser();
-    chooser.setFileFilter(new IFileNameExtensionFilter("dialog.metatag.icon.filter.svg", "svg"));
-    if (chooser.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) {
+    String title = i18n("dialog.metatag.icon.choose.title");
+    String filter = i18n("dialog.metatag.icon.filter.svg");
+    File file;
+    if (Specman.editor() instanceof Specman specman) {
+      file = specman.getHost().chooseOpenFile(this, title, null, null, true, filter, "svg");
+    }
+    else {
+      file = ThemedFileChoosers.showOpenDialog(this, title, null, null, true, filter, "svg");
+    }
+    if (file == null) {
       return;
     }
-    File file = chooser.getSelectedFile();
     try {
       String svg = Files.readString(file.toPath(), StandardCharsets.UTF_8);
       new SvgIcon(PREVIEW_SIZE, svg);

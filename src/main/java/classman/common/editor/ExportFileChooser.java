@@ -1,10 +1,14 @@
 package classman.common.editor;
 
+import common.ThemedFileChoosers;
+
+import javax.swing.JDialog;
 import javax.swing.JFileChooser;
 import javax.swing.JOptionPane;
 import javax.swing.filechooser.FileFilter;
 import javax.swing.filechooser.FileNameExtensionFilter;
 import java.awt.Component;
+import java.awt.HeadlessException;
 import java.io.File;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -43,6 +47,13 @@ public class ExportFileChooser extends JFileChooser {
     lastDirectory = getCurrentDirectory();
     lastFormat = format();
     return getSelectedFile();
+  }
+
+  @Override
+  protected JDialog createDialog(Component parent) throws HeadlessException {
+    JDialog dialog = super.createDialog(parent);
+    ThemedFileChoosers.applyTheme(this, dialog);
+    return dialog;
   }
 
   /** @return the format of the file which the user chose */

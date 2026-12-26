@@ -1,5 +1,8 @@
 package specman;
 
+import common.ThemedFileChoosers;
+
+import java.awt.Component;
 import java.awt.Window;
 import java.io.File;
 
@@ -33,6 +36,20 @@ public interface SpecmanHost {
 
   /** Opens a web or mail URI using the system browser or IDE browser integration. */
   void openInBrowser(Specman specman, String address);
+
+  /** Shows a file-open dialog (native IDE chooser when embedded, themed JFileChooser otherwise). */
+  default File chooseOpenFile(Component parent, String title, File initialDirectory, File suggestedFile,
+                              boolean acceptAllFilter, String filterDescription, String... extensions) {
+    return ThemedFileChoosers.showOpenDialog(parent, title, initialDirectory, suggestedFile,
+        acceptAllFilter, filterDescription, extensions);
+  }
+
+  /** Shows a file-save dialog (native IDE chooser when embedded, themed JFileChooser otherwise). */
+  default File chooseSaveFile(Component parent, String title, File initialDirectory, File suggestedFile,
+                              boolean acceptAllFilter, String filterDescription, String... extensions) {
+    return ThemedFileChoosers.showSaveDialog(parent, title, initialDirectory, suggestedFile,
+        acceptAllFilter, filterDescription, extensions);
+  }
 
   /** Called immediately after the diagram file has been written to disk (e.g. to refresh an IDE's VFS). */
   void onFileSaved(File file);

@@ -841,23 +841,26 @@ public class Specman extends JRootPane implements EditorI, SpaltenContainerI, Sp
 	}
 
 	private File chooseFile(String title, File suggestedFile, String filterMessageKey, String extension) {
-		JFileChooser fileChooser = new JFileChooser(diagrammDatei != null ? diagrammDatei.getParentFile() : null);
-		fileChooser.setDialogTitle(title);
-		fileChooser.setFileFilter(new IFileNameExtensionFilter(filterMessageKey, extension));
-		if (suggestedFile != null) {
-			fileChooser.setSelectedFile(suggestedFile);
-		}
-		return fileChooser.showOpenDialog(scrollPane) == JFileChooser.APPROVE_OPTION ? fileChooser.getSelectedFile() : null;
+		return host.chooseOpenFile(
+			scrollPane,
+			title,
+			diagrammDatei != null ? diagrammDatei.getParentFile() : null,
+			suggestedFile,
+			true,
+			i18n(filterMessageKey),
+			extension);
 	}
 
 	@Override
 	public File chooseImageFile() {
-		JFileChooser fileChooser = new JFileChooser();
-		fileChooser.setCurrentDirectory(new File("."));
-		fileChooser.setFileSelectionMode(JFileChooser.FILES_ONLY);
-		fileChooser.addChoosableFileFilter(new IFileNameExtensionFilter("msg.filter.images", AddImageSpecmanOp.IMAGE_FILE_EXTENSIONS));
-		fileChooser.setAcceptAllFileFilterUsed(true);
-		return fileChooser.showOpenDialog(getArbeitsbereich()) == JFileChooser.APPROVE_OPTION ? fileChooser.getSelectedFile() : null;
+		return host.chooseOpenFile(
+			getArbeitsbereich(),
+			null,
+			new File("."),
+			null,
+			true,
+			i18n("msg.filter.images"),
+			AddImageSpecmanOp.IMAGE_FILE_EXTENSIONS);
 	}
 
 	@Override

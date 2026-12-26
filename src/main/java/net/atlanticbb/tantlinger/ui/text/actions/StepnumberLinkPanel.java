@@ -2,6 +2,7 @@ package net.atlanticbb.tantlinger.ui.text.actions;
 
 import com.jgoodies.forms.factories.CC;
 import com.jgoodies.forms.layout.FormLayout;
+import common.ThemeColors;
 import specman.graphics.IconReader;
 import specman.graphics.SpecmanIcons;
 import org.apache.commons.lang.StringUtils;
@@ -138,7 +139,8 @@ public class StepnumberLinkPanel extends JPanel {
         });
         stepsList.addListSelectionListener(this::listValueChanged);
         stepsList.setCellRenderer(new CustomListCellRenderer());
-        stepsList.setBorder(BorderFactory.createCompoundBorder(new EmptyBorder(10, 10, 10, 10), new MatteBorder(1, 1, 1, 1, Color.black)));
+        Color borderColor = ThemeColors.isDarkTheme() ? ThemeColors.borderColor() : Color.black;
+        stepsList.setBorder(BorderFactory.createCompoundBorder(new EmptyBorder(10, 10, 10, 10), new MatteBorder(1, 1, 1, 1, borderColor)));
 
         close.addActionListener(e -> closeAction.run());
         JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT));
@@ -187,7 +189,15 @@ public class StepnumberLinkPanel extends JPanel {
         @Override
         public Component getListCellRendererComponent(JList list, AbstractSchrittView step, int index, boolean isSelected, boolean cellHasFocus) {
             setText(StringUtils.left(step.toString(), MAXIMAL_REFERENCE_TEXTLENGTH));
-            setBackground(index == hoveredIndex ? HOVERED_BACKGROUND : DEFAULT_BACKGROUND);
+            if (ThemeColors.isDarkTheme()) {
+                boolean hovered = index == hoveredIndex;
+                setBackground(hovered ? ThemeColors.selectionBackground() : ThemeColors.darkSurfaceBackground("List.background", "Panel.background"));
+                setForeground(hovered ? ThemeColors.selectionForeground() : ThemeColors.lightTextForeground("List.foreground", "Label.foreground"));
+            }
+            else {
+                setBackground(index == hoveredIndex ? HOVERED_BACKGROUND : DEFAULT_BACKGROUND);
+                setForeground(list.getForeground());
+            }
             return this;
         }
     }

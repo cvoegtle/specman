@@ -60,10 +60,10 @@ public class LoadDiagrammSpecmanOp extends AbstractInitSpecmanOp {
 
   public void load() {
     File verzeichnis = (getDiagrammDatei() != null) ? getDiagrammDatei().getParentFile() : null;
-    JFileChooser fileChooser = new JFileChooser(verzeichnis);
-    fileChooser.setFileFilter(new IFileNameExtensionFilter("msg.filter.diagrams", "nsd"));
-    if (fileChooser.showOpenDialog(getScrollPane()) == JFileChooser.APPROVE_OPTION) {
-      loadFromDiagrammOrWorkingCopy(fileChooser.getSelectedFile());
+    File selected = context().getHost().chooseOpenFile(
+        getScrollPane(), null, verzeichnis, null, true, i18n("msg.filter.diagrams"), "nsd");
+    if (selected != null) {
+      loadFromDiagrammOrWorkingCopy(selected);
       resetPdfExportChooser();
     }
   }

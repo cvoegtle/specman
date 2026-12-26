@@ -2,6 +2,7 @@ package specman.i18n;
 
 import com.jgoodies.forms.factories.CC;
 import com.jgoodies.forms.layout.FormLayout;
+import common.ThemeColors;
 import specman.util.WrappedHtml;
 
 import javax.swing.BorderFactory;
@@ -34,6 +35,7 @@ public class IHeaderPanel extends JPanel {
   public static final int DEFAULT_DESCRIPTION_WIDTH = 340;
 
   private static final Color GRADIENT_END_COLOR = new Color(153, 204, 255);
+  private static final Color DARK_GRADIENT_END_COLOR = new Color(0x2B, 0x3A, 0x4E);
   private static final float TITLE_FONT_SCALE = 4f / 3f;
 
   public IHeaderPanel(String titleKey, String descriptionKey, Icon icon) {
@@ -44,12 +46,18 @@ public class IHeaderPanel extends JPanel {
    * @param descriptionWidth width in HTML pixels the description wraps at */
   public IHeaderPanel(String titleKey, String descriptionKey, Icon icon, int descriptionWidth) {
     super(new FormLayout("12px, fill:default:grow, 10px, pref, 10px", "6px, pref, 2px, pref, 8px"));
-    setBorder(BorderFactory.createLineBorder(Color.BLACK, 1));
+    Color borderColor = ThemeColors.isDarkTheme() ? ThemeColors.borderColor() : Color.BLACK;
+    setBorder(BorderFactory.createLineBorder(borderColor, 1));
     JLabel title = new JLabel(i18n(titleKey));
     Font baseFont = title.getFont();
     title.setFont(baseFont.deriveFont(Font.BOLD, baseFont.getSize2D() * TITLE_FONT_SCALE));
     JLabel description = new JLabel(WrappedHtml.of(i18n(descriptionKey), descriptionWidth));
     description.setVerticalAlignment(JLabel.TOP);
+    if (ThemeColors.isDarkTheme()) {
+      Color fg = ThemeColors.labelForeground();
+      title.setForeground(fg);
+      description.setForeground(fg);
+    }
     add(title, CC.xy(2, 2));
     add(description, CC.xy(2, 4));
     if (icon != null) {
@@ -62,7 +70,10 @@ public class IHeaderPanel extends JPanel {
     super.paintComponent(g);
     Graphics2D g2 = (Graphics2D) g.create();
     try {
-      g2.setPaint(new GradientPaint(getWidth() * 0.5f, 0, Color.WHITE, getWidth(), 0, GRADIENT_END_COLOR));
+      boolean dark = ThemeColors.isDarkTheme();
+      Color start = dark ? ThemeColors.panelBackground() : Color.WHITE;
+      Color end = dark ? DARK_GRADIENT_END_COLOR : GRADIENT_END_COLOR;
+      g2.setPaint(new GradientPaint(getWidth() * 0.5f, 0, start, getWidth(), 0, end));
       g2.fillRect(0, 0, getWidth(), getHeight());
     }
     finally {

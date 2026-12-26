@@ -3,6 +3,7 @@ package specman.pdf;
 import com.itextpdf.kernel.geom.PageSize;
 import com.jgoodies.forms.factories.CC;
 import com.jgoodies.forms.layout.FormLayout;
+import common.ThemedFileChoosers;
 import org.apache.commons.io.FilenameUtils;
 import specman.Specman;
 import specman.i18n.ICheckBox;
@@ -47,6 +48,7 @@ public class PDFExportChooser extends JFileChooser {
     JDialog dialog = super.createDialog(parent);
     Container contentPane = dialog.getContentPane();
     contentPane.add(pageOptions, BorderLayout.NORTH);
+    ThemedFileChoosers.applyTheme(this, dialog);
     dialog.pack();
     dialog.setLocationRelativeTo(parent);
     return dialog;

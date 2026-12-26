@@ -2,6 +2,8 @@ package specman.editarea.image;
 
 import com.jgoodies.forms.factories.CC;
 import com.jgoodies.forms.layout.FormLayout;
+import common.ThemeColors;
+import common.ThemedFileChoosers;
 import specman.i18n.IButton;
 import specman.i18n.IFileNameExtensionFilter;
 import specman.i18n.ILabel;
@@ -9,6 +11,7 @@ import specman.i18n.IMenuItem;
 import specman.i18n.IRadioButton;
 
 import javax.swing.BorderFactory;
+import javax.swing.BoxLayout;
 import javax.swing.ButtonGroup;
 import javax.swing.JButton;
 import javax.swing.JDialog;
@@ -151,6 +154,7 @@ public class SourceFileChooser extends JFileChooser {
     if (storagePanel != null) {
       addStoragePanel(contentPane, cancelButton);
     }
+    ThemedFileChoosers.applyTheme(this, dialog);
     dialog.pack();
     dialog.setLocationRelativeTo(parent);
     return dialog;
@@ -170,18 +174,37 @@ public class SourceFileChooser extends JFileChooser {
     }
   }
 
-  /** The row goes under the one of the file type and above the buttons, which is in front of the panel of the buttons
-   * in the panel which holds the rows. Should the look and feel's dialog be built differently, it is put above the
-   * chooser. */
-  private void addStoragePanel(Container contentPane, JButton cancelButton) {
+  /** The row goes under the one of the file type and above the buttons, inside the nearest vertical BoxLayout
+   * ancestor. On macOS AquaFileChooserUI the button row's immediate parent is horizontal, so walking upward
+   * avoids clipping the storage controls next to the buttons. Should the look and feel's dialog be built
+   * differently, it is put above the chooser. */
+  void addStoragePanel(Container contentPane, JButton cancelButton) {
     if (cancelButton != null) {
-      Container buttonPanel = cancelButton.getParent();
-      Container rows = buttonPanel.getParent();
-      rows.add(storagePanel, indexOf(rows, buttonPanel));
+      Component child = cancelButton.getParent();
+      Container parent = child != null ? child.getParent() : null;
+      while (parent != null && parent != contentPane && !isVerticalBoxLayout(parent)) {
+        child = parent;
+        parent = parent.getParent();
+      }
+      if (parent != null && isVerticalBoxLayout(parent)) {
+        if (!ThemeColors.isFlatLaf()) {
+          storagePanel.setBorder(BorderFactory.createEmptyBorder(ROW_GAP, 12, ROW_GAP, 12));
+          storagePanel.setAlignmentX(child.getAlignmentX());
+        }
+        parent.add(storagePanel, indexOf(parent, child));
+        return;
+      }
     }
-    else {
-      contentPane.add(storagePanel, BorderLayout.NORTH);
+    storagePanel.setBorder(BorderFactory.createEmptyBorder(ROW_GAP, 12, ROW_GAP, 12));
+    contentPane.add(storagePanel, BorderLayout.NORTH);
+  }
+
+  private static boolean isVerticalBoxLayout(Container container) {
+    if (container.getLayout() instanceof BoxLayout box) {
+      int axis = box.getAxis();
+      return axis == BoxLayout.Y_AXIS || axis == BoxLayout.PAGE_AXIS;
     }
+    return false;
   }
 
   private static JButton findButton(Container container, String text) {
