@@ -33,6 +33,9 @@ public final class InlineTextField {
   private static final int FIELD_MARGIN = 3;
   private static final int TEXT_MARGIN = 4;
   private static final int BORDER_WIDTH = 1;
+  /** How far the text in a field is from its edge sideways: a field which is to wrap its text at a width has to be this
+   * much wider than the width on both sides. */
+  public static final int SIDE_INSET = TEXT_MARGIN + BORDER_WIDTH;
   private static final int CARET_WIDTH = 2;
   private static final Color BORDER_COLOR = new Color(0x2D7FF9);
   private static final Color REJECTED_BORDER_COLOR = new Color(0xD32F2F);
@@ -83,11 +86,11 @@ public final class InlineTextField {
   }
 
   private JTextComponent newField(Runnable onReturn, Runnable onFocusLost, Runnable onEscape) {
-    JTextComponent component = spec.wrapped ? wrappingArea(spec.content) : textPane(spec.content, alignmentOf(spec.content));
+    JTextComponent component = isWrappedLeft() ? wrappingArea(spec.content) : textPane(spec.content, alignmentOf(spec.content));
     float size = (float) (spec.font.size * canvas.zoom());
-    component.setFont(spec.bold ? DiagramFonts.bold(spec.font.family, size) : DiagramFonts.plain(spec.font.family, size));
+    component.setFont(DiagramFonts.of(spec.font.family, spec.bold, spec.font.italic, size));
     component.setBorder(border(BORDER_COLOR));
-    component.setBackground(spec.trackedColor != null ? spec.trackedColor : Color.WHITE);
+    showColors(component);
     component.getDocument().addDocumentListener(new DocumentChangeAdapter(() -> {
       showAsAccepted();
       SwingUtilities.invokeLater(this::resizeToText);
@@ -116,6 +119,20 @@ public final class InlineTextField {
     return component;
   }
 
+  /** Changes which are tracked make the background the pale color of the change set, with the usual text. Else the field
+   * has the colors of the diagram if it has any of its own, and is black on white if it has none. */
+  private void showColors(JTextComponent component) {
+    if (spec.trackedColor != null) {
+      component.setBackground(spec.trackedColor);
+      return;
+    }
+    component.setBackground(spec.fillColor != null ? spec.fillColor : Color.WHITE);
+    if (spec.textColor != null) {
+      component.setForeground(spec.textColor);
+      component.setCaretColor(spec.textColor);
+    }
+  }
+
   /** The frame of the field, and inside it the text which the diagram draws around the edited one, if any. */
   private Border border(Color color) {
     Border frame = BorderFactory.createCompoundBorder(new LineBorder(color, BORDER_WIDTH),
@@ -131,7 +148,12 @@ public final class InlineTextField {
     }
   }
 
-  /** A text which is wrapped at the width of its box is typed into a text area which wraps at words. */
+  /** A text which is wrapped at the width of its box and starts at the left is typed into a text area which wraps at
+   * words. */
+  private boolean isWrappedLeft() {
+    return spec.wrapped && !spec.centered && !spec.rightAligned;
+  }
+
   private static JTextArea wrappingArea(String content) {
     JTextArea area = new JTextArea(content);
     area.setLineWrap(true);
@@ -139,7 +161,8 @@ public final class InlineTextField {
     return area;
   }
 
-  /** A text which makes its box wider is typed into a text pane, because that can center the text like the diagram. */
+  /** A text which makes its box wider, or which is wrapped and centered or at the right, is typed into a text pane,
+   * because that can align the text like the diagram. */
   private static JTextPane textPane(String content, int paragraphAlignment) {
     JTextPane pane = new JTextPane();
     pane.setText(content);
@@ -153,6 +176,9 @@ public final class InlineTextField {
   /** @return how the text is aligned in the field: a centered text is centered, unless it has several lines and is to
    * be flush left then, as the diagram draws it */
   private int alignmentOf(String text) {
+    if (spec.rightAligned) {
+      return StyleConstants.ALIGN_RIGHT;
+    }
     boolean isFlushLeft = !spec.centered || spec.flushLeftWhenSeveralLines && text.indexOf('\n') >= 0;
     return isFlushLeft ? StyleConstants.ALIGN_LEFT : StyleConstants.ALIGN_CENTER;
   }

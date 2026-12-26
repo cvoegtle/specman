@@ -15,6 +15,9 @@ grammar ClassDiagram_V001;
 // other special characters must be written in double quotes, e.g.  -"In Baum anzeigen" : J/N
 // Keywords can't be unquoted class names. As attribute names, types and info texts they work unquoted.
 //
+// The diagram may start with settings { zoom=150 }, what the editor wants to remember about it (zoom in percent when it
+// was closed last). The renderer ignores the settings.
+//
 // Relation types and how they are drawn:
 //   association    line, open arrowhead at the target with ->, at the source with <-, at both with <->, none with --
 //   aggregation    like association plus a hollow diamond at the source (so no <- or <->)
@@ -36,7 +39,7 @@ grammar ClassDiagram_V001;
 //     collisions are not resolved.
 //   * A class with width=N is N pixels wide; text wraps at spaces. Without width the content decides.
 //   * style(fill="#rrggbb", textcolor="#rrggbb", linecolor="#rrggbb", font=Roboto, fontsize=14) in the head gives the
-//     class box a look of its own: background, text and line color, font (SitkaDisplay, Roboto or CourierPrime) and
+//     class box a look of its own: background, text and line color, font (SitkaDisplay, Roboto, CourierPrime or ComicNeue) and
 //     font size. A color is "#rrggbb", or "#rrggbbaa" if it is not opaque (aa is the alpha, ff is opaque, 00 invisible).
 //     The entries come in any order, each is optional and may stand once. The words hideattributes and
 //     hidemethods behind the style hide the attribute compartment (the values of an enum) and the method compartment;
@@ -112,7 +115,16 @@ grammar ClassDiagram_V001;
 // ============================================================
 
 classDiagram
-    : CLASSDIAGRAM (diagramName nameChange=textChange?)? diagramId=ELEMENT_ID? LBRACE element* RBRACE EOF
+    : CLASSDIAGRAM (diagramName nameChange=textChange?)? diagramId=ELEMENT_ID? LBRACE settingsSpec? element* RBRACE EOF
+    ;
+
+// Settings of the diagram which belong to the editor and not to the picture: optional, and the renderer ignores them.
+settingsSpec
+    : SETTINGS LBRACE settingEntry* RBRACE
+    ;
+
+settingEntry
+    : ZOOM EQUALS NUMBER
     ;
 
 diagramName
@@ -415,7 +427,7 @@ word
 plainWord
     : NAME
     | HEX_ID
-    | CLASSDIAGRAM | CLASS | INTERFACE | ENUM | ASSOCCLASS | ASSOCIATION | AGGREGATION | COMPOSITION | EXTENDS | IMPLEMENTS | DEPENDENCY
+    | CLASSDIAGRAM | SETTINGS | ZOOM | CLASS | INTERFACE | ENUM | ASSOCCLASS | ASSOCIATION | AGGREGATION | COMPOSITION | EXTENDS | IMPLEMENTS | DEPENDENCY
     | NOTE | ROUTE | ANCHOR | AT | WIDTH | STYLE | FILL | TEXTCOLOR | LINECOLOR | FONT | FONTSIZE | HIDEATTRIBUTES | HIDEMETHODS | SHOWMETHODS | TOP | RIGHT | BOTTOM | LEFT | CENTER
     ;
 
@@ -424,6 +436,8 @@ plainWord
 // ============================================================
 
 CLASSDIAGRAM : 'classdiagram' ;
+SETTINGS     : 'settings' ;
+ZOOM         : 'zoom' ;
 CLASS        : 'class' ;
 INTERFACE    : 'interface' ;
 ENUM         : 'enum' ;

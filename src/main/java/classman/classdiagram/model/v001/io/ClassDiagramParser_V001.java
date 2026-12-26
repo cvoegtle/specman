@@ -1,5 +1,10 @@
 package classman.classdiagram.model.v001.io;
 
+import classman.classdiagram.model.v001.ClassDiagram_V001Parser.SettingsSpecContext;
+import classman.classdiagram.model.v001.ClassDiagram_V001Parser.SettingEntryContext;
+import classman.common.model.v001.io.SettingEntry_V001;
+import classman.common.model.v001.io.DiagramSettingsReader_V001;
+import classman.common.model.v001.DiagramSettingsModel_V001;
 import classman.common.model.v001.io.SourceText_V001;
 import classman.common.model.v001.io.SyntaxErrorCollector;
 import classman.common.model.v001.AbstractDiagramElementModel_V001;
@@ -93,6 +98,8 @@ import static classman.common.model.v001.io.SourceText_V001.unquote;
 
 /** Reads the text of a class diagram, see ClassDiagram_V001.g4, into the model. */
 public class ClassDiagramParser_V001 {
+    private final DiagramSettingsReader_V001<ClassDiagramParseException> settingsReader =
+        new DiagramSettingsReader_V001<>(ClassDiagramParseException::new);
     private final ClassStyleReader_V001 classStyleReader = new ClassStyleReader_V001("class", StyleProperty_V001.ALL);
     private final ClassStyleReader_V001 noteStyleReader = new ClassStyleReader_V001("note", StyleProperty_V001.ALL);
     private final ClassStyleReader_V001 relationStyleReader =
@@ -119,10 +126,21 @@ public class ClassDiagramParser_V001 {
         ClassDiagramModel_V001 model = new ClassDiagramModel_V001(name == null ? null : text(name));
         model.nameChange = textChange(tree.nameChange);
         model.id = id(tree.diagramId);
+        model.settings = settings(tree.settingsSpec());
         for (ElementContext element : tree.element()) {
             model.elements.add(buildElement(element));
         }
         return model;
+    }
+
+    private DiagramSettingsModel_V001 settings(SettingsSpecContext spec) throws ClassDiagramParseException {
+        List<SettingEntry_V001> entries = new ArrayList<>();
+        if (spec != null) {
+            for (SettingEntryContext entry : spec.settingEntry()) {
+                entries.add(new SettingEntry_V001(entry.getStart(), entry.NUMBER().getSymbol()));
+            }
+        }
+        return settingsReader.read(entries);
     }
 
     private AbstractDiagramElementModel_V001 buildElement(ElementContext element) throws ClassDiagramParseException {

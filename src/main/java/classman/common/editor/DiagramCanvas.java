@@ -17,6 +17,7 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Point;
 import java.awt.Rectangle;
+import java.awt.RenderingHints;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Line2D;
 import java.awt.geom.Point2D;
@@ -38,18 +39,33 @@ public class DiagramCanvas extends JPanel implements Scrollable {
   private static final int RUBBER_BAND_FILL_ALPHA = 40;
   private static final int MEMBER_ROW_FILL_ALPHA = 60;
   private static final double HANDLE_DIAMETER = 9;
+  private static final double SQUARE_HANDLE_SIDE = 8;
   private static final double PLACEHOLDER_DASH = 3;
+  /** The length of the dashes of the dashed frames, which are as thick as the frames. */
+  private static final double DASHED_FRAME_DASH = 3 * SELECTION_WIDTH;
   private static final int PLACEHOLDER_GAP = 2;
   private static final Color HANDLE_FILL = Color.WHITE;
   private static final Color DEFAULT_SELECTION_COLOR = new Color(0x2D7FF9);
+  private static final Color GRID_COLOR = new Color(0xDEDEDE);
+  private static final double GRID_DOT_UP_TO_PIXELS = 20;
+  private static final double GRID_FULL_CROSS_FROM_PIXELS = 50;
+  private static final double GRID_ARM_PIXELS = 6;
+  private static final double MIN_CROSS_ARM_PIXELS = 1;
+  private static final double MIN_GRID_PIXELS = 4;
+  private static final double GRID_DOT_PIXELS = 1.5;
   /** The zoom which the user chose last, for the canvases which are made from now on, as long as the application
    * runs. It belongs to the editor and has nothing to do with the zoom of the activity diagram. */
   private static double rememberedZoom = 1;
+  /** Whether the grid points are shown on the canvases which are made from now on, as long as the application runs. */
+  private static boolean rememberedGridVisible = true;
 
   private final SceneGraphicsPainter painter = new SceneGraphicsPainter();
   private Scene scene;
   private SelectionMarks marks = SelectionMarks.none();
   private double zoom = rememberedZoom;
+  /** The distance of the grid points of the diagram, 0 for a diagram without a grid. */
+  private int grid;
+  private boolean isGridVisible = rememberedGridVisible;
 
   /** The point of the diagram at the top left of the canvas, and the size of the canvas in points of the diagram. The
    * origin stays where it is while the user works: the point (0, 0) of the diagram stands at the same place of the canvas,
@@ -148,6 +164,27 @@ public class DiagramCanvas extends JPanel implements Scrollable {
     scrollRectToVisible(new Rectangle(canvasPoint.x, canvasPoint.y, 1, 1));
   }
 
+  /** Shows the grid points of the diagram as dots, a distance of the diagram apart.
+   * @param spacing null for a diagram without a grid */
+  public void setGrid(Integer spacing) {
+    int newGrid = spacing == null ? 0 : spacing;
+    if (newGrid != grid) {
+      grid = newGrid;
+      repaint();
+    }
+  }
+
+  /** Shows or hides the dots of the grid. The editor still snaps to the grid when they are hidden. */
+  public void setGridVisible(boolean isVisible) {
+    isGridVisible = isVisible;
+    rememberedGridVisible = isVisible;
+    repaint();
+  }
+
+  public boolean isGridVisible() {
+    return isGridVisible;
+  }
+
   public void setSelection(SelectionMarks marks) {
     this.marks = marks;
     repaint();
@@ -168,6 +205,16 @@ public class DiagramCanvas extends JPanel implements Scrollable {
     return new Rectangle((int) Math.round((diagramArea.getX() - originX) * zoom),
       (int) Math.round((diagramArea.getY() - originY) * zoom),
       (int) Math.round(diagramArea.getWidth() * zoom), (int) Math.round(diagramArea.getHeight() * zoom));
+  }
+
+  /** @return the zoom in whole percent */
+  public int zoomPercent() {
+    return (int) Math.round(zoom * 100);
+  }
+
+  /** Zooms to the percent, which is held between the least and the largest zoom of the canvas. */
+  public void setZoomPercent(int percent) {
+    zoomTo(percent / 100.0);
   }
 
   /** Zooms in to the next multiple of 10 percent. */
@@ -203,6 +250,7 @@ public class DiagramCanvas extends JPanel implements Scrollable {
     try {
       g.scale(zoom, zoom);
       g.translate(-originX, -originY);
+      paintGrid(g);
       painter.paint(scene, g);
       paintMemberRow(g);
       paintSelection(g);
@@ -211,19 +259,72 @@ public class DiagramCanvas extends JPanel implements Scrollable {
       paintPlaceholders(g);
       paintLeaders(g);
       paintHandles(g);
+      paintSquareHandles(g);
     }
     finally {
       g.dispose();
     }
   }
 
+  /** @return how far, on the screen, the arms of the cross which marks a grid point reach beyond the dot in its middle: none
+   * while the points are close, so that they stay dots, growing as they get farther apart, up to a limit */
+  static double gridArmPixels(double spacingPixels) {
+    double growth = (spacingPixels - GRID_DOT_UP_TO_PIXELS) / (GRID_FULL_CROSS_FROM_PIXELS - GRID_DOT_UP_TO_PIXELS);
+    return Math.max(0, Math.min(1, growth)) * GRID_ARM_PIXELS;
+  }
+
+  /** The grid points in the visible part, as dots which are as large on the screen at every zoom, which turn into crosses
+   * the farther apart they are. The arms of a cross are lines of one pixel of the screen at every zoom. Not drawn where
+   * the points would be too close to tell apart. */
+  private void paintGrid(Graphics2D canvasGraphics) {
+    Rectangle visible = canvasGraphics.getClipBounds();
+    if (!isGridVisible || grid <= 0 || visible == null || grid * zoom < MIN_GRID_PIXELS) {
+      return;
+    }
+    Graphics2D g = (Graphics2D) canvasGraphics.create();
+    try {
+      g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_OFF);
+      g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_NORMALIZE);
+      g.setStroke(new BasicStroke((float) (1 / zoom)));
+      g.setColor(GRID_COLOR);
+      double armPixels = gridArmPixels(grid * zoom);
+      long firstColumn = (long) Math.floor(visible.getMinX() / grid);
+      long firstRow = (long) Math.floor(visible.getMinY() / grid);
+      for (long column = firstColumn; column * grid <= visible.getMaxX(); column++) {
+        for (long row = firstRow; row * grid <= visible.getMaxY(); row++) {
+          paintGridPoint(g, column * grid, row * grid, armPixels);
+        }
+      }
+    }
+    finally {
+      g.dispose();
+    }
+  }
+
+  private void paintGridPoint(Graphics2D g, double x, double y, double armPixels) {
+    if (armPixels < MIN_CROSS_ARM_PIXELS) {
+      double dot = GRID_DOT_PIXELS / zoom;
+      g.fill(new Rectangle2D.Double(x - dot / 2, y - dot / 2, dot, dot));
+      return;
+    }
+    double arm = armPixels / zoom;
+    g.draw(new Line2D.Double(x - arm, y, x + arm, y));
+    g.draw(new Line2D.Double(x, y - arm, x, y + arm));
+  }
+
   /** A translucent frame around each framed box, so what it covers shines through. It is as thick and as far from the
-   * box on the screen at every zoom. */
+   * box on the screen at every zoom. The dashed frames are as far from their area and as thick as the others. */
   private void paintSelection(Graphics2D g) {
     double gap = SELECTION_GAP / zoom;
     g.setColor(selectionColor());
     g.setStroke(new BasicStroke((float) (SELECTION_WIDTH / zoom)));
     for (Rectangle2D frame : marks.frames) {
+      g.draw(new Rectangle2D.Double(frame.getX() - gap, frame.getY() - gap,
+        frame.getWidth() + 2 * gap, frame.getHeight() + 2 * gap));
+    }
+    float[] dashes = {(float) (DASHED_FRAME_DASH / zoom), (float) (DASHED_FRAME_DASH / zoom)};
+    g.setStroke(new BasicStroke((float) (SELECTION_WIDTH / zoom), BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10, dashes, 0));
+    for (Rectangle2D frame : marks.dashedFrames) {
       g.draw(new Rectangle2D.Double(frame.getX() - gap, frame.getY() - gap,
         frame.getWidth() + 2 * gap, frame.getHeight() + 2 * gap));
     }
@@ -302,6 +403,19 @@ public class DiagramCanvas extends JPanel implements Scrollable {
       g.setColor(selectionColor());
       g.setStroke(new BasicStroke((float) (SELECTION_WIDTH / zoom)));
       g.draw(circle);
+    }
+  }
+
+  /** Small white squares outlined in the color of the selection, as large on the screen at every zoom. */
+  private void paintSquareHandles(Graphics2D g) {
+    double side = SQUARE_HANDLE_SIDE / zoom;
+    for (Point2D handle : marks.squareHandles) {
+      Rectangle2D square = new Rectangle2D.Double(handle.getX() - side / 2, handle.getY() - side / 2, side, side);
+      g.setColor(HANDLE_FILL);
+      g.fill(square);
+      g.setColor(selectionColor());
+      g.setStroke(new BasicStroke((float) (SELECTION_WIDTH / zoom)));
+      g.draw(square);
     }
   }
 

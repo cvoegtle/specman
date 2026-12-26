@@ -33,6 +33,8 @@ import specman.model.v002.PdfExportOptionsModel_V002;
 import specman.editarea.EditContainer;
 import specman.editarea.TableEditArea;
 import specman.editarea.TextEditArea;
+import specman.editarea.TextPassageContextMenu;
+import specman.editarea.markups.TextPassage;
 import specman.editarea.image.classman.ClassmanImageEditArea;
 import specman.editarea.image.classman.LinkedChangesAnswer;
 import specman.editarea.image.classman.LinkedChangesDialog;
@@ -656,6 +658,11 @@ public class Specman extends JRootPane implements EditorI, SpaltenContainerI, Sp
 		shefEditorPane.instrumentWysEditor(ed, initialText, orientation);
 	}
 
+	@Override
+	public TextPassageContextMenu textPassagePopupMenu() {
+		return shefEditorPane.getTextPassagePopupMenu();
+	}
+
   private void initShefController() {
 		shefEditorPane = new HTMLEditorPane(undoManager);
 		specmanMenuBar = new SpecmanMenuBar(this, shefEditorPane);
@@ -1139,6 +1146,16 @@ public class Specman extends JRootPane implements EditorI, SpaltenContainerI, Sp
   @Override
   public void deleteStepADBL(AbstractSchrittView step, InteractiveStepFragment initiatingFragment) {
     new DeleteStepADBLOp(this, step, initiatingFragment).run();
+  }
+
+  @Override
+  public void markStepAsAddedADBL(AbstractSchrittView step) {
+    new MarkStepAsAddedADBLOp(this, step).run();
+  }
+
+  @Override
+  public void markTextPassageAsAddedADBL(TextEditArea text, TextPassage passage) {
+    new MarkTextPassageAsAddedADBLOp(this, text, passage).run();
   }
 
   @Override public Clipboard clipboard() { return Toolkit.getDefaultToolkit().getSystemClipboard(); }

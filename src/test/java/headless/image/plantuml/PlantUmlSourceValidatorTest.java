@@ -69,6 +69,26 @@ class PlantUmlSourceValidatorTest {
   }
 
   @Test
+  void testSaltSourceWithoutContentIsRejected() {
+    assertEquals(PlantUmlSourceValidator.EMPTY_MESSAGE_KEY,
+      validator.violationMessageKey("@startsalt\n@endsalt\n"));
+    assertEquals(PlantUmlSourceValidator.EMPTY_MESSAGE_KEY,
+      validator.violationMessageKey("@startsalt\n' just a note\n\n@endsalt\n"));
+  }
+
+  @Test
+  void testSeveralSaltDiagramsAreRejected() {
+    assertEquals(PlantUmlSourceValidator.MULTIPLE_DIAGRAMS_MESSAGE_KEY,
+      validator.violationMessageKey("@startsalt\n{+\n[ a ]\n}\n@endsalt\n@startsalt\n{+\n[ b ]\n}\n@endsalt\n"));
+  }
+
+  @Test
+  void testDiagramsOfDifferentKindsAreRejected() {
+    assertEquals(PlantUmlSourceValidator.MULTIPLE_DIAGRAMS_MESSAGE_KEY,
+      validator.violationMessageKey("@startuml\nclass A\n@enduml\n@startsalt\n{+\n[ b ]\n}\n@endsalt\n"));
+  }
+
+  @Test
   void testSyntaxErrorIsReportedWithLine() {
     String problem = validator.syntaxProblem("@startuml\nclass A\nA --> \n@enduml\n");
 
@@ -79,6 +99,38 @@ class PlantUmlSourceValidatorTest {
   @Test
   void testMissingEnddumlIsASyntaxProblem() {
     assertNotNull(validator.syntaxProblem("@startuml\nclass A\n"));
+  }
+
+  @Test
+  void testSaltWireframeHasNoProblem() {
+    assertNull(validator.problemOf("@startsalt\n{+\n[ Modul L1 ] | [ Modul A ]\n}\n@endsalt\n"));
+  }
+
+  @Test
+  void testMissingEndMarkerInSaltWireframeIsStillReported() {
+    assertNotNull(validator.syntaxProblem("@startsalt\n{+\n[ Modul L1 ] | [ Modul A ]\n}\n"));
+  }
+
+  @Test
+  void testTextAfterTheEndMarkerIsReported() {
+    assertNotNull(validator.problemOf("@startsalt\n{+\n[ a ]\n}\n@endsalt\nwer\nasd\n"));
+    assertNotNull(validator.problemOf("@startuml\nclass A\n@enduml\nwer\n"));
+  }
+
+  @Test
+  void testTruncatedEndMarkerIsReported() {
+    assertNotNull(validator.problemOf("@startsalt\n{+\n[ a ]\n}\n@end\nwer\nasd\n"));
+    assertNotNull(validator.problemOf("@startuml\nclass A\n@end\nwer\n"));
+  }
+
+  @Test
+  void testEndMarkerOfAnotherKindIsReported() {
+    assertNotNull(validator.problemOf("@startsalt\n{+\n[ a ]\n}\n@enduml\n"));
+  }
+
+  @Test
+  void testMissingStartMarkerIsReported() {
+    assertNotNull(validator.problemOf("{+\n[ a ]\n}\n@endsalt\n"));
   }
 
   @Test

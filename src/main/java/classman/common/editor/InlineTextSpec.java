@@ -18,6 +18,8 @@ public final class InlineTextSpec {
   public final boolean bold;
   /** True if the text is centered, false if it starts at the left. */
   public final boolean centered;
+  /** True if the text ends at the right, which only a text wrapped at the width of its box can do. */
+  public final boolean rightAligned;
   /** True if a centered text which has several lines is flush left instead: the block stays where it was centered. */
   public final boolean flushLeftWhenSeveralLines;
   /** True if the text is wrapped at the width of its box, false if the box grows with the text. */
@@ -33,16 +35,37 @@ public final class InlineTextSpec {
   public final String suffix;
   /** The pale color of the change set which tracks changes, null if changes are not tracked. */
   public final Color trackedColor;
+  /** The color of the text and of the background which the diagram draws it in, for a field which is to look like it.
+   * Null for the usual field: black on white. Changes which are tracked take the background. */
+  public final Color textColor;
+  public final Color fillColor;
 
   public InlineTextSpec(String content, Rectangle2D textArea, Rectangle2D boxArea, TextFont font, boolean bold,
                         boolean centered, boolean flushLeftWhenSeveralLines, boolean wrapped, boolean placeholder, boolean singleLine, int minFieldWidth,
                         String prefix, String suffix, Color trackedColor) {
+    this(content, textArea, boxArea, font, bold, centered, false, flushLeftWhenSeveralLines, wrapped, placeholder,
+      singleLine, minFieldWidth, prefix, suffix, trackedColor);
+  }
+
+  public InlineTextSpec(String content, Rectangle2D textArea, Rectangle2D boxArea, TextFont font, boolean bold,
+                        boolean centered, boolean rightAligned, boolean flushLeftWhenSeveralLines, boolean wrapped,
+                        boolean placeholder, boolean singleLine, int minFieldWidth, String prefix, String suffix,
+                        Color trackedColor) {
+    this(content, textArea, boxArea, font, bold, centered, rightAligned, flushLeftWhenSeveralLines, wrapped, placeholder,
+      singleLine, minFieldWidth, prefix, suffix, trackedColor, null, null);
+  }
+
+  private InlineTextSpec(String content, Rectangle2D textArea, Rectangle2D boxArea, TextFont font, boolean bold,
+                         boolean centered, boolean rightAligned, boolean flushLeftWhenSeveralLines, boolean wrapped,
+                         boolean placeholder, boolean singleLine, int minFieldWidth, String prefix, String suffix,
+                         Color trackedColor, Color textColor, Color fillColor) {
     this.content = content;
     this.textArea = textArea;
     this.boxArea = boxArea;
     this.font = font;
     this.bold = bold;
     this.centered = centered;
+    this.rightAligned = rightAligned;
     this.flushLeftWhenSeveralLines = flushLeftWhenSeveralLines;
     this.wrapped = wrapped;
     this.placeholder = placeholder;
@@ -51,5 +74,16 @@ public final class InlineTextSpec {
     this.prefix = prefix;
     this.suffix = suffix;
     this.trackedColor = trackedColor;
+    this.textColor = textColor;
+    this.fillColor = fillColor;
+  }
+
+  /** @return the same spec for a field which shows its text in the color, on the background, the diagram has it in
+   * @param textColor null for the usual one
+   * @param fillColor null for the usual one, which is white */
+  public InlineTextSpec withColors(Color textColor, Color fillColor) {
+    return new InlineTextSpec(content, this.textArea, boxArea, font, bold, centered, rightAligned,
+      flushLeftWhenSeveralLines, wrapped, placeholder, singleLine, minFieldWidth, prefix, suffix, trackedColor, textColor,
+      fillColor);
   }
 }

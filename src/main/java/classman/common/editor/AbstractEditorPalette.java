@@ -17,6 +17,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
@@ -74,6 +75,34 @@ public abstract class AbstractEditorPalette extends JToolBar {
     addElementButton(button, key, icon);
   }
 
+  /** Adds a button which is dragged onto the diagram, as well as switched on as a tool by a click. Pressing it first runs
+   * what a press on a drag button runs, which puts away the tool which is on; a click on the button of the tool which was
+   * on then leaves it off. The editor shows whether the tool is on by selecting the button.
+   * @param dropped is run with the screen point where the button was dropped
+   * @param toggled is run when the button is clicked and its tool was not on */
+  protected JToggleButton addDragToolButton(String key, String iconPath, Consumer<Point> dropped, Runnable toggled) {
+    JToggleButton button = new JToggleButton();
+    Icon icon = iconPath == null ? null : EditorIcons.read(iconPath, EditorIcons.SIZE);
+    AtomicBoolean wasOnAtPress = new AtomicBoolean();
+    PaletteDragAdapter dragAdapter = new PaletteDragAdapter(() -> texts.get("palette.label." + key), () -> icon,
+      dropped, () -> {
+        wasOnAtPress.set(button.isSelected());
+        dragSourcePressed.run();
+      });
+    button.addMouseListener(dragAdapter);
+    button.addMouseMotionListener(dragAdapter);
+    button.addActionListener(e -> {
+      if (wasOnAtPress.get()) {
+        button.setSelected(false);
+      }
+      else {
+        toggled.run();
+      }
+    });
+    addElementButton(button, key, icon);
+    return button;
+  }
+
   /** Adds a button which is dragged onto the diagram and creates what its current variant stands for. */
   protected <T> VariantButton<T> addVariantDragButton(String buttonName, List<PaletteVariant<T>> variants,
                                                       BiConsumer<T, Point> dropped) {
@@ -101,6 +130,38 @@ public abstract class AbstractEditorPalette extends JToolBar {
     return button;
   }
 
+  /** Adds a button with variants which can be dragged onto the diagram, as well as switched on as a tool by a click, or
+   * by choosing a variant in the menu. Pressing it first runs what a press on a drag button runs, which puts away the
+   * tool which is on; a click on the button of the tool which was on then leaves it off.
+   * @param dropped is run with the value of the current variant and the screen point where the button was dropped
+   * @param toggled is run with the value of the current variant when the button is clicked and its tool was not on
+   * @param chosen is run with the value of the variant which the user chose in the menu */
+  protected <T> VariantButton<T> addVariantDragToolButton(String buttonName, List<PaletteVariant<T>> variants,
+                                                          BiConsumer<T, Point> dropped, Consumer<T> toggled,
+                                                          Consumer<T> chosen) {
+    VariantButton<T> button = new VariantButton<>(texts, variants, buttonName, chosen);
+    AtomicBoolean wasOnAtPress = new AtomicBoolean();
+    PaletteDragAdapter dragAdapter = new PaletteDragAdapter(button::currentLabel,
+      () -> button.currentIconPath() == null ? null : EditorIcons.read(button.currentIconPath(), EditorIcons.SIZE),
+      screenPoint -> dropped.accept(button.currentValue(), screenPoint), () -> {
+        wasOnAtPress.set(button.isSelected());
+        dragSourcePressed.run();
+      });
+    button.addMouseListener(dragAdapter);
+    button.addMouseMotionListener(dragAdapter);
+    button.addActionListener(e -> {
+      if (wasOnAtPress.get()) {
+        button.setSelected(false);
+      }
+      else {
+        toggled.accept(button.currentValue());
+      }
+    });
+    styleElementButton(button);
+    add(button);
+    return button;
+  }
+
   /** Adds a button which switches on a tool. */
   protected void addToolButton(String key, String iconPath, JToggleButton button, Runnable toggled) {
     button.addActionListener(e -> toggled.run());
@@ -117,12 +178,19 @@ public abstract class AbstractEditorPalette extends JToolBar {
    * in and out, copy and export, the tracking of changes. */
   protected void addStandardButtons(Runnable formatPainterToggled, Runnable zoomedIn, Runnable zoomedOut, Runnable copied,
                                     Runnable exported) {
+    addStandardButtons(formatPainterToggled, zoomedIn, zoomedOut, () -> { }, copied, exported);
+  }
+
+  /** @param addViewButtons adds the buttons of an editor which change how the diagram is shown, behind the zoom buttons */
+  protected void addStandardButtons(Runnable formatPainterToggled, Runnable zoomedIn, Runnable zoomedOut,
+                                    Runnable addViewButtons, Runnable copied, Runnable exported) {
     addSeparator();
     addToolButton("formatpainter", EditorIcons.FORMAT_PAINTER, formatPainterButton, formatPainterToggled);
     formatPainterButton.setEnabled(false);
     addSeparator();
     addActionButton("zoomin", EditorIcons.ZOOM_IN, zoomedIn);
     addActionButton("zoomout", EditorIcons.ZOOM_OUT, zoomedOut);
+    addViewButtons.run();
     addSeparator();
     addActionButton("copy", EditorIcons.COPY, copied);
     addActionButton("export", EditorIcons.EXPORT, exported);

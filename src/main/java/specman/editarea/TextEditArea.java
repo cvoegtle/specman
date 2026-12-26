@@ -1,9 +1,11 @@
 package specman.editarea;
 
 import net.atlanticbb.tantlinger.ui.text.CompoundUndoManager;
+import net.atlanticbb.tantlinger.ui.text.WysiwygHTMLEditorKit;
 import org.apache.commons.lang.StringUtils;
 import org.jetbrains.annotations.NotNull;
 import specman.ChangeInfo;
+import specman.Aenderungsart;
 import specman.editarea.image.AbstractImageEditArea;
 import specman.visitor.DiagramVisitor;
 import specman.visitor.StopTraversalException;
@@ -11,6 +13,7 @@ import specman.visitor.StopTraversalException;
 import specman.EditorI;
 import specman.Specman;
 import static common.UiInputConventions.isMenuShortcutDown;
+import static common.UiInputConventions.isPopupTrigger;
 import static common.UiInputConventions.menuShortcutKeyCode;
 import static specman.ChangeSet.changeset;
 
@@ -49,6 +52,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
 
+import static specman.editarea.TextPassageContextMenuOpener.openTextMenu;
 import static specman.editarea.document.WrappedDocumentUtil.*;
 import specman.editarea.document.ChangemarkDecolorer;
 import specman.editarea.document.WrappedDocumentUtil.DeletionRange;
@@ -115,14 +119,24 @@ public class TextEditArea extends JEditorPane implements EditArea<TextEditAreaMo
         addMouseListener(new MouseAdapter() {
             @Override
             public void mousePressed(MouseEvent e) {
-            if (isMenuShortcutDown(e)) {
-                if (stepnumberLinkStyleSetAt(getWrappedCaretPosition())) {
-                    scrollToStepnumber();
+                if (isPopupTrigger(e)) {
+                    openTextMenu(TextEditArea.this, e);
                 }
-                else {
-                    followHyperlinkAt(e.getPoint());
+                else if (isMenuShortcutDown(e)) {
+                    if (stepnumberLinkStyleSetAt(getWrappedCaretPosition())) {
+                        scrollToStepnumber();
+                    }
+                    else {
+                        followHyperlinkAt(e.getPoint());
+                    }
                 }
             }
+
+            @Override
+            public void mouseReleased(MouseEvent e) {
+                if (isPopupTrigger(e)) {
+                    openTextMenu(TextEditArea.this, e);
+                }
             }
         });
     }
@@ -220,6 +234,63 @@ public class TextEditArea extends JEditorPane implements EditArea<TextEditAreaMo
         }
     }
 
+    /**
+     * Makes the whole text an addition of the given change set, whatever its changes have been before: Text marked
+     * as deleted is removed for real, as an added text knows no deletion marks, and all remaining text is marked as
+     * changed by the target change set. For the caller to compose the undo.
+     */
+    @Override
+    public void markAsAddedUDBL(@NotNull ChangeSet target) {
+        markAsAddedUDBL(new TextPassage(0, getPlainText().length()), target);
+        setChangeInfoUDBL(new ChangeInfo(Aenderungsart.Hinzugefuegt, target));
+        setBackgroundUDBL(changeInfo.panelColor());
+    }
+
+    /**
+     * Like {@link #markAsAddedUDBL(ChangeSet)}, but only for the passage. A step number link which the passage covers
+     * only partly is added completely. As the text is not added as a whole, its change info stays as it is.
+     */
+    public void markAsAddedUDBL(TextPassage selectedPassage, @NotNull ChangeSet target) {
+        WrappedDocument doc = getWrappedDocument();
+        TextPassage passage = selectedPassage.widenedToWholeLinks(findMarkups(All));
+        int removedLength = removeDeletionsIn(passage, doc);
+        List<Markup_V002> addedMarkups = AddedTextMarkups.of(findMarkups(All), passage.shortenedBy(removedLength), target);
+        new MarkupBackgroundStyleInitializer(doc, addedMarkups).styleChangedTextSections();
+    }
+
+    /** The passage the user has selected in the text. */
+    public TextPassage selectedPassage() {
+        return new TextPassage(getWrappedSelectionStart().toModel(), getWrappedSelectionEnd().toModel());
+    }
+
+    /**
+     * A passage can be marked as added in change mode, unless the text is deleted or can't be edited because it
+     * belongs to a move, or the current change set has added the whole passage already. Text marked as deleted
+     * doesn't count as added, as marking the passage would remove it.
+     */
+    public boolean allowsMarkAsAdded(TextPassage passage) {
+        return editor().aenderungenVerfolgen()
+            && isEditable()
+            && !changeInfo.isDeleted()
+            && !isCompletelyAddedBy(changeset(), passage);
+    }
+
+    private boolean isCompletelyAddedBy(ChangeSet changeSet, TextPassage passage) {
+        boolean hasDeletions = !passage.clip(new ChangemarkDecolorer(getWrappedDocument()).findDeletions()).isEmpty();
+        return !hasDeletions && AddedTextMarkups.isChangedBy(findMarkups(All), passage, changeSet);
+    }
+
+    /** Removes the text marked as deleted within the passage for real, and returns how much text that was. */
+    private int removeDeletionsIn(TextPassage passage, WrappedDocument doc) {
+        List<DeletionRange> deletions = passage.clip(new ChangemarkDecolorer(doc).findDeletions());
+        removeTextAndUnregisterStepnumberLinks(deletions, doc);
+        int removedLength = 0;
+        for (DeletionRange deletion : deletions) {
+            removedLength += deletion.end() - deletion.start();
+        }
+        return removedLength;
+    }
+
     private void mergeChangeSetMarkups(WrappedElement element, ChangeSet target, ChangeSet source, WrappedDocument doc) {
         if (elementHatAenderungshintergrund(element, source)) {
             AttributeSet attributes = element.getAttributes();
@@ -252,29 +323,40 @@ public class TextEditArea extends JEditorPane implements EditArea<TextEditAreaMo
     }
 
     public TextEditAreaModel_V002 getTextWithMarkups(boolean formatierterText) {
-        String text;
-        java.util.List<Markup_V002> markups = null;
         if (formatierterText) {
-            cleanupText();
-            markups = findMarkups(All);
-            text = getText();
+            return cleanedTextWithMarkups();
         }
-        else {
-            text = getPlainText().replace("\n", " ").trim();
-        }
-        return new TextEditAreaModel_V002(text, getPlainText(), markups, changeInfo);
+        String text = getPlainText().replace("\n", " ").trim();
+        return new TextEditAreaModel_V002(text, getPlainText(), null, changeInfo);
     }
 
-    /** Resets the complete text content to clean up the UI and recovers the markups.
-     * The reset moves the caret to the end of the text, so the selection (and thus
+    /**
+     * Builds the formatted text and its markups on a detached editor pane so that re-parsing the HTML
+     * and recovering the markups leaves the live document, caret and undo history untouched.
+     */
+    private TextEditAreaModel_V002 cleanedTextWithMarkups() {
+        JEditorPane cleanEditor = new JEditorPane();
+        cleanEditor.setEditorKit(new WysiwygHTMLEditorKit());
+        cleanEditor.putClientProperty(JEditorPane.HONOR_DISPLAY_PROPERTIES, Boolean.TRUE);
+        cleanEditor.setFont(getFont());
+        String currentHtml = getText();
+        cleanEditor.setText(currentHtml == null || currentHtml.isEmpty() ? LeadingNewlineProtection.EMPTY_HTML : currentHtml);
+        WrappedDocument cleanDoc = new WrappedDocument((StyledDocument) cleanEditor.getDocument());
+        List<Markup_V002> recoveredChangemarks = new MarkupRecovery(cleanDoc, findMarkups()).recover();
+        new MarkupBackgroundStyleInitializer(cleanDoc, recoveredChangemarks).styleChangedTextSections();
+        List<Markup_V002> markups = new ChangemarkDecolorer(cleanDoc).findMarkups(All);
+        return new TextEditAreaModel_V002(cleanEditor.getText(), cleanDoc.getVisibleText(), markups, changeInfo);
+    }
+
+    /** Resets the complete text content to the cleaned text from {@link #cleanedTextWithMarkups()} to clean
+     * up the UI. The reset moves the caret to the end of the text, so the selection (and thus
      * the caret position) is restored afterwards. */
     public void cleanupText() {
-        MarkedCharSequence marksBackup = findMarkups();
+        TextEditAreaModel_V002 cleaned = cleanedTextWithMarkups();
         int selectionStart = getSelectionStart();
         int selectionEnd = getSelectionEnd();
-        setText(getText());
-        List<Markup_V002> recoveredChangemarks = new MarkupRecovery(getWrappedDocument(), marksBackup).recover();
-        new MarkupBackgroundStyleInitializer(this, recoveredChangemarks).styleChangedTextSections();
+        setText(cleaned.text);
+        new MarkupBackgroundStyleInitializer(this, cleaned.markups).styleChangedTextSections();
         select(selectionStart, selectionEnd);
     }
 

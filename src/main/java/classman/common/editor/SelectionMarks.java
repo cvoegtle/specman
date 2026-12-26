@@ -4,6 +4,7 @@ import java.awt.Color;
 import java.awt.geom.Line2D;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
+import java.util.ArrayList;
 import java.util.List;
 
 /** What the canvas shows to mark the selection, apart from the diagram itself. */
@@ -27,12 +28,32 @@ public class SelectionMarks {
   public final Rectangle2D rubberBand;
   /** The row of the selected member, across the width of its class, null if no row is selected. */
   public final Rectangle2D memberRow;
+  /** The points of a selected shape which are marked with small squares: the handles for its size. */
+  public final List<Point2D> squareHandles;
+  /** Areas which get a dashed frame at the same distance as the frames: what surrounds the selection, as the group
+   * around a selected member. */
+  public final List<Rectangle2D> dashedFrames;
 
   public SelectionMarks(List<Rectangle2D> frames, List<Point2D> handles, List<Rectangle2D> placeholders, List<Line2D> leaders,
                  Color placeholderFill, Line2D connectionLine, Color specialColor, Rectangle2D rubberBand,
                  Rectangle2D memberRow) {
+    this(frames, handles, List.of(), placeholders, leaders, placeholderFill, connectionLine, specialColor, rubberBand,
+      memberRow);
+  }
+
+  public SelectionMarks(List<Rectangle2D> frames, List<Point2D> handles, List<Point2D> squareHandles,
+                 List<Rectangle2D> placeholders, List<Line2D> leaders, Color placeholderFill, Line2D connectionLine,
+                 Color specialColor, Rectangle2D rubberBand, Rectangle2D memberRow) {
+    this(frames, handles, squareHandles, placeholders, leaders, placeholderFill, connectionLine, specialColor,
+      rubberBand, memberRow, List.of());
+  }
+
+  private SelectionMarks(List<Rectangle2D> frames, List<Point2D> handles, List<Point2D> squareHandles,
+                 List<Rectangle2D> placeholders, List<Line2D> leaders, Color placeholderFill, Line2D connectionLine,
+                 Color specialColor, Rectangle2D rubberBand, Rectangle2D memberRow, List<Rectangle2D> dashedFrames) {
     this.frames = List.copyOf(frames);
     this.handles = List.copyOf(handles);
+    this.squareHandles = List.copyOf(squareHandles);
     this.placeholders = List.copyOf(placeholders);
     this.leaders = List.copyOf(leaders);
     this.placeholderFill = placeholderFill;
@@ -40,6 +61,19 @@ public class SelectionMarks {
     this.specialColor = specialColor;
     this.rubberBand = rubberBand;
     this.memberRow = memberRow;
+    this.dashedFrames = List.copyOf(dashedFrames);
+  }
+
+  /** The same marks with dashed frames added, which a kind of diagram uses for what surrounds the selection, a group
+   * around a selected member. */
+  public SelectionMarks withDashedFrames(List<Rectangle2D> added) {
+    if (added.isEmpty()) {
+      return this;
+    }
+    List<Rectangle2D> allDashedFrames = new ArrayList<>(dashedFrames);
+    allDashedFrames.addAll(added);
+    return new SelectionMarks(frames, handles, squareHandles, placeholders, leaders, placeholderFill, connectionLine,
+      specialColor, rubberBand, memberRow, allDashedFrames);
   }
 
   public static SelectionMarks none() {
@@ -55,6 +89,12 @@ public class SelectionMarks {
    * the dragged end would be hung onto. */
   public static SelectionMarks handles(List<Point2D> handles, List<Rectangle2D> frames) {
     return new SelectionMarks(frames, handles, List.of(), List.of(), null, null, null, null, null);
+  }
+
+  /** The marks of a kind of diagram whose selected shape shows round handles (for what is not its size) and square ones
+   * (for its size). */
+  public static SelectionMarks handles(List<Point2D> roundHandles, List<Point2D> squareHandles, List<Rectangle2D> frames) {
+    return new SelectionMarks(frames, roundHandles, squareHandles, List.of(), List.of(), null, null, null, null, null);
   }
 
   /** The marks of a selected line which shows handles, and the thin lines from its texts to it. */

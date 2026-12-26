@@ -9,9 +9,11 @@ import java.awt.geom.Point2D;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
+import static common.UiInputConventions.isGridSuspendedDown;
 import static common.UiInputConventions.isMenuShortcutDown;
 import static common.UiInputConventions.isPopupTrigger;
 import static common.UiInputConventions.isPrimaryButton;
+import static common.UiInputConventions.isScalingFromCenterDown;
 
 /** Turns the mouse events of the left button into the calls of a {@link PointerListener}, in points of the diagram,
  * and a click which opens the context menu into a request for it.
@@ -73,6 +75,8 @@ class PointerAdapter extends MouseAdapter {
       }
       pressedAt = e.getPoint();
       dragging = false;
+      listener.gridSuspended(isGridSuspendedDown(e));
+      listener.scalesFromCenter(isScalingFromCenterDown(e));
       if (multiSelect) {
         listener.pressedWithCtrl(toDiagram.apply(pressedAt));
       }
@@ -96,7 +100,9 @@ class PointerAdapter extends MouseAdapter {
     dragging = true;
     lastAt = e.getPoint();
     scrollTo.accept(e.getPoint());
-    listener.dragged(toDiagram.apply(e.getPoint()));
+    listener.gridSuspended(isGridSuspendedDown(e));
+    listener.scalesFromCenter(isScalingFromCenterDown(e));
+    listener.dragged(toDiagram.apply(e.getPoint()), e.isShiftDown());
     showCursorWhileDragged(e.getComponent());
   }
 
@@ -129,6 +135,8 @@ class PointerAdapter extends MouseAdapter {
     dragging = false;
     cursorBeforeDrag = null;
     lastAt = e.getPoint();
+    listener.gridSuspended(isGridSuspendedDown(e));
+    listener.scalesFromCenter(isScalingFromCenterDown(e));
     listener.released(toDiagram.apply(e.getPoint()));
     updateCursor(e.getComponent());
   }

@@ -1,6 +1,7 @@
 package net.atlanticbb.tantlinger.shef;
 
 import specman.ToolbarToggleButton;
+import specman.editarea.TextPassageContextMenu;
 import specman.graphics.IconReader;
 import specman.graphics.SpecmanIcons;
 
@@ -94,6 +95,7 @@ public class HTMLEditorPane extends JPanel
   private JMenu editMenu;
   private JMenu formatMenu;
   private JMenu insertMenu;
+  private TextPassageContextMenu textPassagePopupMenu;
 
   private ActionList actionList;
   /** Insert buttons that need a focused text area. The state lives on the buttons, because the SHEF actions
@@ -108,32 +110,12 @@ public class HTMLEditorPane extends JPanel
   private CaretListener caretHandler = new CaretHandler();
 
   private UndoManager centralUndoManager;
-  private Action undoAction;
-  private Action redoAction;
-  private final List<Document> registeredDocuments = new ArrayList<>();
 
   public HTMLEditorPane(UndoManager centralUndoManager)
   {
     this.centralUndoManager = centralUndoManager;
     CompoundUndoManager.setCentralUndoManager(centralUndoManager);
-    this.undoAction = CompoundUndoManager.createUndoAction(centralUndoManager);
-    this.redoAction = CompoundUndoManager.createRedoAction(centralUndoManager);
     initUI();
-  }
-
-  public void updateUndoActions() {
-    if (centralUndoManager != null) {
-      undoAction.setEnabled(centralUndoManager.canUndo());
-      redoAction.setEnabled(centralUndoManager.canRedo());
-    }
-  }
-
-  public void dispose() {
-    for (Document doc : registeredDocuments) {
-      CompoundUndoManager.unregisterDocument(doc);
-    }
-    registeredDocuments.clear();
-    focusedEditor = null;
   }
 
   private void initUI()
@@ -170,6 +152,12 @@ public class HTMLEditorPane extends JPanel
     return insertMenu;
   }
 
+  /** The context menu for a selected text passage. Its actions work on the selection of the focused text like the toolbar's. */
+  public TextPassageContextMenu getTextPassagePopupMenu()
+  {
+    return textPassagePopupMenu;
+  }
+
 
   private void createEditorActions()
   {
@@ -177,8 +165,7 @@ public class HTMLEditorPane extends JPanel
 
     ActionList paraActions = new ActionList("paraActions");
     ActionList fontSizeActions = new ActionList("fontSizeActions");
-    ActionList editActions = HTMLEditorActionFactory.createEditActionList();
-    replaceSharedUndoActions(editActions);
+    ActionList editActions = SpecmanEditActionFactory.wrap(HTMLEditorActionFactory.createEditActionList());
     Action objectPropertiesAction = new HTMLElementPropertiesAction();
 
     // create file menu
@@ -292,6 +279,9 @@ public class HTMLEditorPane extends JPanel
     act = new StepnumberLinkAction();
     actionList.add(act);
     insertMenu.add(act);
+
+    textPassagePopupMenu = new TextPassageContextMenu();
+    actionList.addAll(textPassagePopupMenu.actions());
 
     createToolbarComponents(paraActions, fontSizeActions);
     List<AbstractButton> toolbarButtons = textGroupComponents.stream()
@@ -477,24 +467,8 @@ public class HTMLEditorPane extends JPanel
     ed.addCaretListener(this.caretHandler);
     ed.addFocusListener(this.focusHandler);
     HTMLDocument document = (HTMLDocument)ed.getDocument();
-    CompoundUndoManager cuh = new CompoundUndoManager(
-        document,
-        this.centralUndoManager != null ? this.centralUndoManager : new UndoManager(),
-        this::updateUndoActions);
+    CompoundUndoManager cuh = new CompoundUndoManager(document, this.centralUndoManager != null ? this.centralUndoManager : new UndoManager());
     document.addUndoableEditListener(cuh);
-    registeredDocuments.add(document);
-  }
-
-  private void replaceSharedUndoActions(ActionList editActions) {
-    for (int i = 0; i < editActions.size(); i++) {
-      Object item = editActions.get(i);
-      if (item == CompoundUndoManager.UNDO) {
-        editActions.set(i, undoAction);
-      }
-      else if (item == CompoundUndoManager.REDO) {
-        editActions.set(i, redoAction);
-      }
-    }
   }
 
   private String formatInitialText(String initialText, int orientation) {
@@ -571,7 +545,6 @@ public class HTMLEditorPane extends JPanel
       {
         JEditorPane ed = (JEditorPane)e.getComponent();
         CompoundUndoManager.updateUndo(ed.getDocument());
-        updateUndoActions();
         focusedEditor = ed;
 
         updateState();

@@ -6,6 +6,8 @@ import specman.editarea.EditContainer;
 import specman.editarea.InteractiveStepFragment;
 import specman.editarea.TableEditArea;
 import specman.editarea.TextEditArea;
+import specman.editarea.TextPassageContextMenu;
+import specman.editarea.markups.TextPassage;
 import specman.editarea.image.classman.ClassmanImageEditArea;
 import specman.editarea.image.classman.LinkedClassmanImageEditArea;
 import specman.editarea.image.plantuml.PlantUmlImageEditArea;
@@ -41,6 +43,8 @@ public interface EditorI extends FocusListener {
 	int getZoomFactor();
 	String instanceId();
 	void instrumentWysEditor(JEditorPane ed, String initialText, Integer orientation);
+	/** The context menu for a text passage the user has selected, which a right click into the passage opens. */
+	TextPassageContextMenu textPassagePopupMenu();
 	void diagrammAktualisieren(EditArea editArea);
 	TextEditArea getLastFocusedTextArea();
 	void setLastFocusedTextArea(TextEditArea area);
@@ -92,11 +96,18 @@ public interface EditorI extends FocusListener {
   void resyncStepnumberStyleADBL();
   int showConfirmDialog(String message, String title, int optionType);
   void deleteStepADBL(AbstractSchrittView step, InteractiveStepFragment initiatingFragment);
+
+  /** Marks the step as added by the current change set, after the fact. See {@link AbstractSchrittView#markAsAddedUDBL}. */
+  void markStepAsAddedADBL(AbstractSchrittView step);
+  /** Marks the passage of the text as added by the current change set, after the fact. See {@link TextEditArea#markAsAddedUDBL(TextPassage, ChangeSet)}. */
+  void markTextPassageAsAddedADBL(TextEditArea text, TextPassage passage);
   void newStepPostInit(AbstractSchrittView newStep);
   /** The clipboard the step operations copy to and paste from. Tests substitute an in-memory clipboard. */
   Clipboard clipboard();
   void copyStepToClipboard(AbstractSchrittView step);
   void cutStepToClipboard(AbstractSchrittView step, InteractiveStepFragment initiatingFragment);
+  /** Pastes steps from the clipboard after {@code referenceStep}, or appends them to the main sequence
+   * (dropping the welcome message if needed) when {@code referenceStep} is {@code null}. */
   void pasteStepsAfter(AbstractSchrittView referenceStep);
   void copyTableToClipboard(TableEditArea table);
   void cutTableToClipboard(TableEditArea table);

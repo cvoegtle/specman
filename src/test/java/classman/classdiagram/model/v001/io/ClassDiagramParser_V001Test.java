@@ -44,6 +44,16 @@ class ClassDiagramParser_V001Test {
     return parse(elements).classes().get(0);
   }
 
+  /** The zoom is optional, at least 1, and a word like any other inside the diagram. */
+  @Test
+  void zoomOfTheDiagram() throws ClassDiagramParseException {
+    assertEquals(150, parser.parse("classdiagram { settings { zoom=150 } }").settings.zoom);
+    assertNull(parser.parse("classdiagram { }").settings.zoom);
+    assertThrows(ClassDiagramParseException.class, () -> parser.parse("classdiagram { settings { zoom=0 } }"));
+    assertThrows(ClassDiagramParseException.class, () -> parser.parse("classdiagram { settings { zoom=1 zoom=2 } }"));
+    assertEquals("zoom", onlyClass("class A (04de91aa) at(0, 0) {\n  -zoom : int\n}").attributes.get(0).name);
+  }
+
   /** Id, position, width, stereotype, tagged values and attributes of a class are read. */
   @Test
   void classHeaderParts() throws ClassDiagramParseException {

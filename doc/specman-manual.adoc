@@ -1,8 +1,8 @@
 :toc:
 :sectnums:
 
-# Specman 1.6 Manual
-:revdate: 2026-12-10
+# Specman 1.7 Manual
+:revdate: 2026-12-20
 
 _Last updated: {revdate}_
 
@@ -35,7 +35,7 @@ While the diamond for a decision node is known from activity and BPMN diagrams, 
 
 - The format tolerates arbitrary nesting of steps and extensive text content. It does not limit the work if business requirements need very precise alignment at deep levels of detail.
 
-For a specification to become _really_ understandable, its wording must be based on a clearly defined vocabulary of the business domain. Simple domain class modeling can be done directly in Specman by its integrated class diagramm editor or by its PlantUML integration. The appendix of the vacation request model contains a wire frame for a dialog - embedded here as a screenshot - and the domain model with the terms used such as "Vacation Request" and "Working Location" and their relationships.
+For a specification to become _really_ understandable, its wording must be based on a clearly defined vocabulary of the business domain. Simple domain class modeling can be done directly in Specman by its integrated class diagramm editor or by its PlantUML integration. The appendix of the vacation request model contains a wire frame for a dialog - drawn with the integrated sketch diagram editor - and the domain model with the terms used such as "Vacation Request" and "Working Location" and their relationships.
 
 image::uc-331-request-vacation-outro.png[Request Vacation Wire Frame and Domain Model and Open Issues]
 
@@ -158,7 +158,7 @@ Text formatting is based on an HTML subset. However, Specman is a WYSIWYG editor
 
 HTML is used for text formatting only. Lists, images and tables are not part of the text content, even though HTML could express them. In Specman they are independent building blocks of the step content, each being an edit area of its own, see <<_lists,Lists>>, <<_tables,Tables>> and <<_images,Images>>. This allows Specman to render them better than a plain HTML component could, and, above all, to track changes at a much finer granularity (see <<changetracking,Change Tracking>>). An added list item, a removed table row or a deleted image is marked individually instead of marking a whole text as changed.
 
-Formatting is done with the formatting toolbar above the diagram and the menus _Edit_, _Format_ and _Insert_. The toolbar provides familiar options such as bold, italic, underline, font, size, color and alignment, plus the paragraph style box. The _Format_ menu has even more character styles, e.g. subscript and superscript. Strikethrough and text background colors are missing on purpose: they are reserved for the markings of change mode, see <<changetracking,Change Tracking>>.
+Formatting is done with the formatting toolbar above the diagram and the menus _Edit_, _Format_ and _Insert_. The toolbar provides familiar options such as bold, italic, underline, font, size, color and alignment, plus the paragraph style box. Specman ships three fonts, which are also embedded in the PDF export: Roboto (sans-serif), Courier Prime (monospaced) and Comic Neue (handwriting). The _Format_ menu has even more character styles, e.g. subscript and superscript. Strikethrough and text background colors are missing on purpose: they are reserved for the markings of change mode, see <<changetracking,Change Tracking>>.
 
 Pasting with Ctrl+V depends on where the content comes from:
 
@@ -284,6 +284,10 @@ Moving a step leaves a placeholder behind at its old position: a black-tabbed st
 
 If a folded step contains changes, its unfold button is displayed in the color of the changeset to which the first hidden change belongs. So even a folded step shows that there is something to look at, and by which changeset.
 
+If you forgot to switch change mode on before creating a step, it can be marked as being added later on. In change mode, right-click the step number and choose _Mark as added_. The step then looks like any step which was created in change mode, and accepting or rejecting the changes treats it that way too.
+
+The same works for a passage of a text. In change mode, select the passage, right-click it and choose _Mark as added_. The passage gets the color of the current changeset like typed text, and text in it which was marked as deleted is removed for real. A step link which the selection only touches is taken completely. The menu item is grayed out if the current changeset has added the whole passage already.
+
 ### Changesets
 Sometimes more than one set of changes is in the air: several change requests being considered in parallel within one iteration, or changes of changes in a multi-loop coordination, where each round of feedback should be recognizable on its own. For this, Specman provides _changesets_. Each changeset has its own color, and all of them are displayed at the same time.
 
@@ -375,7 +379,7 @@ If the configuration of a tag allows freetexts, the tag can carry an individual 
 
 A single click on the tag, or _Edit_ from its context menu, opens the freetext editor. It looks like a note and appears below the tag, or above it if there is no room below on the screen.
 
-* Clicking anywhere outside of the editor closes it and takes over the text. _Ctrl+Enter_ does the same.
+* Clicking anywhere outside of the editor closes it and takes over the text. _Ctrl+Enter_ (_Cmd+Enter_ on a Mac) does the same.
 * _Escape_ closes the editor and discards the changes.
 * The _Enter_ key inserts a line break.
 * The editor window is limited to 12 lines. A longer text is displayed with a scrollbar. The tooltip has no such limit.
@@ -523,13 +527,14 @@ Order "1" --> "*" Payment : is paid by
 @enduml
 ----
 
-The diagram does not follow while you type. It is updated by F5 in the editor and when the editor is left. This is deliberate: most intermediate states while typing result in unusable diagrams, even if the source conforms to the PlantUML syntax. For example, a half-typed relation to a class which does not exist yet makes PlantUML create that class implicitly, so the diagram would be rebuilt with every keystroke.
+The diagram does not follow while you type. It is updated by F5 (Cmd+R on a Mac) in the editor and when the editor is left. This is deliberate: most intermediate states while typing result in unusable diagrams, even if the source conforms to the PlantUML syntax. For example, a half-typed relation to a class which does not exist yet makes PlantUML create that class implicitly, so the diagram would be rebuilt with every keystroke.
 
-The line below the text shows the F5 hint or, as long as the source has a problem, PlantUML's message with the line number. The editor can only be left with source which PlantUML accepts. A click elsewhere or Ctrl+Enter takes the source over, Esc discards your changes.
+The line below the text shows the F5 hint or, as long as the source has a problem, PlantUML's message with the line number. The editor can only be left with source which PlantUML accepts. A click elsewhere or Ctrl+Enter (Cmd+Enter on a Mac) takes the source over, Esc discards your changes.
 
-Specman has four rules in addition to the PlantUML syntax:
+Specman has five rules in addition to the PlantUML syntax:
 
-* The source contains exactly one diagram, i.e. one `@startuml`.
+* The first line is `@start` followed by the kind of the diagram, and the last line is the matching `@end`, e.g. `@startuml` and `@enduml` as in the example above, or `@startsalt` and `@endsalt` for a wireframe. Blank lines before and after do not matter, but nothing else may follow the end marker.
+* The source contains exactly one diagram.
 * The source is not empty. Comments and blank lines do not count as content.
 * `!pragma` is refused, because Specman chooses the layout engine itself, see _Layout engine_ below.
 * Backticks are refused, because they delimit the source in the diagram file.
@@ -540,11 +545,11 @@ The context menu of the diagram has two more items: _Import..._ replaces the sou
 * *Layout engine:* By default, Specman forces PlantUML to draw with the ELK layout engine embedded in it. ELK has the advantage that it does not require any additional installation, but it has some mentionable limitations like ignoring layout hints. PlantUML's default and most capable layout engine is Graphviz, which must be installed separately. When rendering the first PlantUML diagram, Specman looks for Graphviz' `dot` executable in the environment variable `GRAPHVIZ_DOT` and on the `PATH`. If it finds it, it uses Graphviz instead of ELK. +
  You should explicitly decide whether it is important that diagrams render identically on all machines of the team, sharing the same specifications with embedded PlantUML diagrams. If so, make sure that all members use the same layout engine.
 
-* *Fonts:* The texts are set in Roboto (sans-serif) and Courier Prime (monospaced), both shipped with Specman and embedded in the PDF export. You can set other fonts in the source, at your own risk.
+* *Fonts:* The texts are set in Roboto (sans-serif) and Courier Prime (monospaced), both shipped with Specman and embedded in the PDF export. The third shipped font, Comic Neue (handwriting), is available as well. You can set other fonts in the source, at your own risk.
 
 * *Vector graphic:* The diagram is rendered as SVG, so it is sharp at any zoom factor, and in the PDF export it is a vector graphic with real text.
 
-* *Includes:* `!include` is supported, e.g. to maintain a model in a file outside of Specman and use it in several places. The included file is not embedded. It is read whenever the diagram is rendered. Pressing F5 on a selected diagram (with the editor closed) renders it anew, which picks up changes in the file. A relative path is resolved against the directory of the Specman file the diagram belongs to. So `!include shared/domain.puml` works for everybody on the team, wherever they have checked out the project, as long as the included file has the same relative location to the Specman file. An absolute path works only where the file exists at that very place, so prefer relative paths. As long as a new specification has not been saved yet, there is of course no such directory, and relative paths are resolved against the working directory of the Specman process. +
+* *Includes:* `!include` is supported, e.g. to maintain a model in a file outside of Specman and use it in several places. The included file is not embedded. It is read whenever the diagram is rendered. Pressing F5 (Cmd+R on a Mac) on a selected diagram (with the editor closed) renders it anew, which picks up changes in the file. A relative path is resolved against the directory of the Specman file the diagram belongs to. So `!include shared/domain.puml` works for everybody on the team, wherever they have checked out the project, as long as the included file has the same relative location to the Specman file. An absolute path works only where the file exists at that very place, so prefer relative paths. As long as a new specification has not been saved yet, there is of course no such directory, and relative paths are resolved against the working directory of the Specman process. +
  Keep in mind that `!include` breaks the general rule that a specification file should be self-contained: handing it over to somebody else is no longer enough for them to see the whole diagram. If you use `!include`, the included files must be handed over as well.
 
 * *Change mode:* A change of the source is a change like any other, see <<changetracking,Change Tracking>>. The background of the diagram shows the color of the changeset, the diagram itself shows no marks. The change can be accepted or rejected, and changing the source back to its original removes the mark.
@@ -639,7 +644,7 @@ The modeling tool Classman, which is planned for release in 2027, will combine p
 
 [#sequence-diagrams]
 ## Sequence diagrams with Classman
-Beside class diagrams, the Classman integration also supports sequence diagrams. They are added and edited in the same way as class diagrams, see <<classman,Class diagrams with Classman>>. The _Empty diagram_ button of the file chooser offers both kinds. Embedded or linked storage, copy and export, _Style..._ and the format painter, stereotypes from meta tag configurations (for lifelines and fragments) and change mode work as described there. This chapter only covers what is specific to the sequence editor.
+Beside class diagrams, the Classman integration also supports sequence diagrams. They are added and edited in the same way as class diagrams, see <<classman,Class diagrams with Classman>>. The _Empty diagram_ button of the file chooser offers all kinds. Embedded or linked storage, copy and export, _Style..._ and the format painter, stereotypes from meta tag configurations (for lifelines and fragments) and change mode work as described there. This chapter only covers what is specific to the sequence editor.
 
 image::sequence-diagram-editor.png[Classman Editor for sequence diagrams]
 
@@ -684,6 +689,45 @@ Deleting an element never closes the gap which it leaves. Everything else stays 
 
 * *Sanitizing:* while the editor causes messages and activation bars to be placed at explicitly defined positions, they are not actually required to define the structure of the sequence. Positions are therefore optional in the file format and do not have to be added by collaborating tools like AI agents. Specman's sanitizer can be used to add them, see <<_the_sanitizer,The sanitizer>>.
 
+[#sketch-diagrams]
+## Sketch diagrams with Classman
+For all illustrative graphics which cannot be drawn as regular UML modeling diagrams, Classman offers sketch diagrams for free drawing: boxes, ellipses, text fields, icons and lines, which you can place anywhere on the canvas. Unlike screenshots from other drawing tools, sketches are a structured part of the specification. As with class and sequence diagrams, changes are tracked in change mode, and AI agents can read and edit the source, see <<aiassisted,AI-assisted specification>>.
+
+For example, the wire frame of the <<_hello_specman,introduction example>> was created as a sketch diagram. Dedicated wire frame tools like link:https://pencil.evolus.vn/[Evolus Pencil] are of course much more powerful for this job. But a relatively simple built-in editor with integrated collaborative AI assistance may be quite convenient.
+
+Sketch diagrams are added, edited, copied and exported like class diagrams, see <<classman,Class diagrams with Classman>>. The _Empty diagram_ button of the file chooser offers them as _Sketch diagram_. This chapter only covers what you might not find out on your own.
+
+image::sketch-diagram-editor.png[Classman Editor for sketch diagrams]
+
+### Drawing
+The palette offers basic shapes, lines and icons. Every drawing element can be dragged from its button onto the canvas, or its tool can be switched on by clicking the button. A click on the canvas then puts the element in its usual size, while pressing and pulling opens it to the size you want. A double click on a box, an ellipse or a text field lets you type its text. Everything else is in the context menu of the element: the _Style..._ dialog for colors, font, outline and the hand-drawn look, plus alignment, the stacking order, grouping, and cut, copy and paste.
+
+By default, the editor snaps to a grid of dots, whose width you set with the arrow of the grid button in the palette. Holding Alt while you drag switches the snapping off for this gesture (Cmd on a Mac). The arrow keys move the selection by one grid width, or a single unit if you press Shift as well.
+
+### Icons
+The icon button of the palette puts small pictures into the diagram. The icons you can choose from the palette are the icons of the _meta tag configurations_ of the specification which have an icon attached, see <<_configuring_meta_tags,Configuring meta tags>>. The icon button is only available as long as the specification has at least one meta tag configuration with an icon.
+
+The _Opacity_ entry of the context menu makes an icon paler. This is useful to show that something is optional or not available yet.
+
+### Shapes of your own: closed lines
+Boxes and ellipses are not always enough, e.g. for a comment balloon. A line which ends where it started is a _closed line_, and it behaves like a shape: it can be filled and resized, and other lines can be glued to it. The triangle of the palette is such a line, and it is there to show you the principle. Any other shape can be made this way:
+
+. Draw a line with the line tool.
+. Add corners to it: a double click on the line puts a waypoint there, which you can drag. A double click on a waypoint of the selected line takes it out again.
+. Drag the start or the end of the line onto the other end. It snaps and the line closes. This needs at least two waypoints, which makes the triangle the smallest closed line.
+. Choose _Style..._ from its context menu to give it a background color and the outline you like.
+
+The comment balloon in the screenshot above is a closed line with seven corners, one of them being the tip. A closed line has no text of its own. Put a text field on top of it, select both and choose _Group_, so that the balloon and its text are moved, copied and deleted together. A group can be dissolved again with _Ungroup_, and a click into a selected group selects a single member.
+
+A closed line can be scaled with the handles of its frame. Holding Shift on a corner handle keeps its proportions, as it does for boxes and ellipses.
+
+### Good to know
+* *Gluing lines:* the end of a line is glued to a box, an ellipse, a text field or a closed line if you release it in a narrow band just inside the border. The shape gets a blue frame while the end is within this band. An end which is released on the border, or deeper inside, stays free, so you can lead a line up to a shape without connecting it, and lay lines onto a large background box. A glued end follows its shape when it is moved or resized, and is released by dragging it away. This is different from class and sequence diagrams, where the ends of a line are always connected to what they mean.
+
+* *Change mode:* added and removed elements and changed texts are marked. Moving, resizing, styling, grouping and gluing are not.
+
+* *Stacking order:* the order of the elements is the order in which they are drawn; the last one lies on top. New elements are placed on top. _Bring to front_, _Send to back_ and the one-step variants are in the context menu; Ctrl+Up and Ctrl+Down (Cmd on a Mac) move an element by a single step.
+
 [#aiassisted]
 ## AI-assisted specification
 Specman and its file format were designed to involve AI agents in the work on specifications. A specification is not only read by people. It is the starting point of everything that follows, and agents can take part at every stage:
@@ -703,7 +747,7 @@ Choose _File_ > _Settings_ and switch on _Auto-load_. Specman then watches the w
 
 Specman creates the working copy next to the model file when loading or saving a diagram, as long as auto-load or auto-save is on. A new diagram therefore needs to be saved once before an agent can work on it.
 
-The agent needs to know the file format. The grammar `SpecmanModel_V002.g4` and the reference model `specman-reference-v1.6-model-v2.nsd` are located in the root directory of the installation, next to the launcher. Point your agent to them, and tell it how to work with them, see <<teachingtheagent,Teaching the agent>>. If you use the integrated diagram editor (see chapters <<classman>> and <<sequence-diagrams>>), also point it to the grammar of the diagram kind for the diagram syntax: `ClassDiagram_V001.g4` for class diagrams and `SequenceDiagram_V001.g4` for sequence diagrams. Both are located in the same directory.
+The agent needs to know the file format. The grammar `SpecmanModel_V002.g4` and the reference model `specman-reference-v1.7-model-v2.nsd` are located in the root directory of the installation, next to the launcher. Point your agent to them, and tell it how to work with them, see <<teachingtheagent,Teaching the agent>>. If you use the integrated diagram editor (see chapters <<classman>>, <<sequence-diagrams>> and <<sketch-diagrams>>), also point it to the grammar of the diagram kind for the diagram syntax: `ClassDiagram_V001.g4` for class diagrams, `SequenceDiagram_V001.g4` for sequence diagrams and `SketchDiagram_V001.g4` for sketch diagrams. All of them are located in the same directory.
 
 ### A round trip
 The numbers refer to the picture above.
@@ -734,7 +778,7 @@ There are three possible results:
 
 * `OK`: the file is fine and untouched.
 * `SANITIZED` and a list of what has been done: the sanitizer changed the file in place. It renumbers the steps, adjusts step links in the texts accordingly, and regenerates the plain text renditions. The list names the old and the new number of every renumbered step, with its type and the beginning of its text, e.g. `1.2 -> 1.3 (simple) "The system checks whether ..."`. An agent may therefore insert a step with any temporary number such as 3.2.4.2b, and does not have to renumber anything. The list tells the agent which number the new step got.
-* `ERROR`, the line and column of the problem, and exit code 1: the file cannot be read or is inconsistent, e.g. because of a syntax error, duplicate step IDs, an invalid meta tag or a step link to a step which doesn't exist. Specman prints this to the error stream, so an agent must read stderr as well.
+* `ERROR`, the line and column of the problem, and exit code 1: the file cannot be read or is inconsistent, e.g. because of a syntax error, duplicate step IDs, an invalid meta tag, HTML list tags (`<ul>`, `<ol>`, `<li>`) in a text or a step link to a step which doesn't exist. Specman prints this to the error stream, so an agent must read stderr as well.
 
 If the sanitizer changed the file, Specman loads it a second time, and the diagram may update twice.
 
@@ -760,7 +804,7 @@ Tell the agent where the grammar and the reference model are, and that it has to
 * Every step has a unique ID of 8 lower-case hexadecimal characters. New steps get a new one.
 * Step numbers may be made up, the sanitizer fixes them. Existing numbers should not be "corrected" by the agent.
 * Step IDs are stable, step numbers are not: they change whenever steps are inserted or moved. An agent should therefore identify a step by its ID when editing the file, even though your prompts refer to step _numbers_.
-* The text of a step is HTML in backticks and must not contain backticks itself.
+* The text of a step is HTML in backticks and must not contain backticks itself. It must not contain lists (`<ul>`, `<ol>`, `<li>`) either: lists are areas of their own, written as `list(ordered=false) { ... }`, and the sanitizer reports HTML lists as `ERROR`.
 * Every text of a specification is also stored as plain text in the file (`plain=`). The agent can read this rendition to understand the content, because formatting rarely matters for that and the HTML contains a lot of noise. The plain text is also the reference for change marks: their offsets count characters in the plain text, so the agent does not have to count them in the HTML.
 * The agent only writes the HTML. It does not have to provide the plain text along with its changes: Specman generates it from the HTML when it writes the file, and the sanitizer regenerates it.
 * Bitmap blocks (`type=png`) consist of Base64 data. The agent leaves them alone and skips them when reading the file, because they are large and of no use to it. Blocks of type `plantuml` hold the source of a PlantUML diagram in backticks, which the agent reads and edits like the text of a step, see <<plantuml,Class diagrams with PlantUML>>. Blocks of type `svg` hold the source of an SVG graphic in backticks. The agent can read it, but it is rarely of use.
