@@ -103,6 +103,7 @@ public interface SpecmanOpContext extends EditorI {
   void setDiagrammName(String name);
   ScrollPause pauseScrolling();
   void discardAllUndoEdits();
+  void markUndoSaved();
   void updateChangeSet(ChangeSet changeSet);
   String getDiagrammName();
   int getDiagrammbreite();

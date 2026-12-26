@@ -12,7 +12,6 @@ import com.intellij.openapi.fileEditor.FileEditorManagerListener;
 import com.intellij.openapi.fileEditor.FileEditorState;
 import com.intellij.openapi.fileEditor.TextEditor;
 import com.intellij.openapi.project.Project;
-import com.intellij.openapi.ui.Messages;
 import com.intellij.openapi.util.UserDataHolderBase;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.openapi.vfs.VirtualFileManager;
@@ -30,21 +29,32 @@ import specman.ops.AutoSaveOp;
 import javax.swing.JComponent;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
+import javax.swing.Timer;
 import java.awt.BorderLayout;
 import java.beans.PropertyChangeListener;
 import java.beans.PropertyChangeSupport;
 import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Full-featured IntelliJ {@link FileEditor} embedding a {@link Specman} visual diagram editor
  * for a single {@code .nsd} {@link VirtualFile}.
+ * <p>
+ * Follows IntelliJ's auto-save convention: changes are persisted automatically after a short
+ * debounce delay, on tab switch ({@link #deselectNotify()}), on IDE Save All, and on tab close,
+ * while preserving the diagram's Undo/Redo stack across saves via save-point tracking.
  */
 public final class SpecmanFileEditor extends UserDataHolderBase implements FileEditor {
 
   private static final Logger LOG = Logger.getInstance(SpecmanFileEditor.class);
   private static final AtomicBoolean MESSAGES_INITIALIZED = new AtomicBoolean(false);
+  private static final int AUTO_SAVE_DEBOUNCE_MS = 1500;
 
   private final Project project;
   private final VirtualFile virtualFile;
@@ -53,17 +63,22 @@ public final class SpecmanFileEditor extends UserDataHolderBase implements FileE
   private final PropertyChangeSupport propertyChangeSupport = new PropertyChangeSupport(this);
   private final AtomicBoolean savingSelf = new AtomicBoolean(false);
   private final AtomicBoolean loading = new AtomicBoolean(false);
+  private final Timer autoSaveTimer;
 
   private Specman specmanEditor;
   private JComponent currentBanner;
   private boolean modified = false;
   private boolean initialLoadComplete = false;
+  private volatile boolean loadSucceeded = false;
+  private volatile byte[] lastKnownDiskSha256;
   private String pendingStepId;
 
   public SpecmanFileEditor(@NotNull Project project, @NotNull VirtualFile virtualFile) {
     this.project = project;
     this.virtualFile = virtualFile;
     this.ioFile = new File(virtualFile.getPath());
+    this.autoSaveTimer = new Timer(AUTO_SAVE_DEBOUNCE_MS, e -> saveToDiskIfModified());
+    this.autoSaveTimer.setRepeats(false);
 
     initializeMessagesOnce();
     createSpecmanComponent();
@@ -81,7 +96,8 @@ public final class SpecmanFileEditor extends UserDataHolderBase implements FileE
     IntelliJSpecmanHost host = new IntelliJSpecmanHost(
         project,
         this::handleModifiedChanged,
-        this::handleSelfFileSaved);
+        this::handleSelfFileSaved,
+        this::handleUndoStackChanged);
     try {
       specmanEditor = new Specman(null, null, host);
       rootPanel.add(specmanEditor, BorderLayout.CENTER);
@@ -104,9 +120,7 @@ public final class SpecmanFileEditor extends UserDataHolderBase implements FileE
     connection.subscribe(FileDocumentManagerListener.TOPIC, new FileDocumentManagerListener() {
       @Override
       public void beforeAllDocumentsSaving() {
-        if (isModified()) {
-          saveToDisk();
-        }
+        saveToDiskIfModified();
       }
     });
 
@@ -128,15 +142,8 @@ public final class SpecmanFileEditor extends UserDataHolderBase implements FileE
     connection.subscribe(FileEditorManagerListener.Before.FILE_EDITOR_MANAGER, new FileEditorManagerListener.Before() {
       @Override
       public void beforeFileClosed(@NotNull FileEditorManager source, @NotNull VirtualFile file) {
-        if (file.equals(virtualFile) && isModified()) {
-          int answer = Messages.showYesNoDialog(
-              project,
-              "Save changes to '" + virtualFile.getName() + "' before closing?",
-              "Unsaved Specman Changes",
-              Messages.getQuestionIcon());
-          if (answer == Messages.YES) {
-            saveToDisk();
-          }
+        if (file.equals(virtualFile)) {
+          saveToDiskIfModified();
         }
       }
     });
@@ -158,15 +165,19 @@ public final class SpecmanFileEditor extends UserDataHolderBase implements FileE
     if (specmanEditor == null || !ioFile.isFile()) {
       return;
     }
+    autoSaveTimer.stop();
     loading.set(true);
     clearBanner();
     try (EditorScope scope = EditorContext.use(specmanEditor)) {
       specmanEditor.reloadFromDisk(ioFile);
+      loadSucceeded = true;
+      lastKnownDiskSha256 = sha256OfFile(ioFile);
     }
     catch (Throwable e) {
       if (e instanceof ControlFlowException) {
         throw (RuntimeException) e;
       }
+      loadSucceeded = false;
       LOG.warn("Failed to load Specman diagram " + ioFile.getPath(), e);
       String msg = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
       showBanner(SpecmanEditorBannerPanel.parseError(msg, this::switchToTextTab, this::reloadFromDisk));
@@ -176,10 +187,19 @@ public final class SpecmanFileEditor extends UserDataHolderBase implements FileE
     }
   }
 
-  public void saveToDisk() {
-    if (specmanEditor == null) {
+  public void saveToDiskIfModified() {
+    autoSaveTimer.stop();
+    if (specmanEditor == null || !initialLoadComplete || !loadSucceeded || loading.get() || !isModified()) {
       return;
     }
+    saveToDisk();
+  }
+
+  public void saveToDisk() {
+    if (specmanEditor == null || !loadSucceeded) {
+      return;
+    }
+    autoSaveTimer.stop();
     savingSelf.set(true);
     try (EditorScope scope = EditorContext.use(specmanEditor)) {
       specmanEditor.diagrammSpeichern(false);
@@ -202,19 +222,45 @@ public final class SpecmanFileEditor extends UserDataHolderBase implements FileE
     }
   }
 
+  Specman getSpecmanEditorForTest() {
+    return specmanEditor;
+  }
+
+  private void handleUndoStackChanged() {
+    if (loading.get() || !initialLoadComplete || !loadSucceeded || !isModified()) {
+      return;
+    }
+    if (SwingUtilities.isEventDispatchThread()) {
+      autoSaveTimer.restart();
+    }
+    else {
+      SwingUtilities.invokeLater(autoSaveTimer::restart);
+    }
+  }
+
   private void handleSelfFileSaved(File savedFile) {
-    // Keep any open Text-tab Document synchronized with the freshly saved .nsd content.
+    // Capture the written content hash synchronously before any delayed VFS change event arrives.
+    lastKnownDiskSha256 = sha256OfFile(ioFile);
     ApplicationManager.getApplication().invokeLater(() -> {
+      if (project.isDisposed() || !virtualFile.isValid()) {
+        return;
+      }
+      virtualFile.refresh(false, false);
       FileDocumentManager docManager = FileDocumentManager.getInstance();
       Document cachedDoc = docManager.getCachedDocument(virtualFile);
-      if (cachedDoc != null) {
+      if (cachedDoc != null && !docManager.isDocumentUnsaved(cachedDoc)) {
         docManager.reloadFromDisk(cachedDoc);
       }
     });
   }
 
-  private void handleExternalFileChange() {
+  void handleExternalFileChange() {
     if (specmanEditor == null || !virtualFile.isValid()) {
+      return;
+    }
+    byte[] currentHash = sha256OfFile(ioFile);
+    if (currentHash != null && Arrays.equals(currentHash, lastKnownDiskSha256)) {
+      // Ignore delayed VFS echo of our own save.
       return;
     }
     if (!isModified()) {
@@ -266,6 +312,19 @@ public final class SpecmanFileEditor extends UserDataHolderBase implements FileE
     }
   }
 
+  private static byte[] sha256OfFile(File file) {
+    if (file == null || !file.isFile()) {
+      return null;
+    }
+    try {
+      MessageDigest digest = MessageDigest.getInstance("SHA-256");
+      return digest.digest(Files.readAllBytes(file.toPath()));
+    }
+    catch (IOException | NoSuchAlgorithmException e) {
+      return null;
+    }
+  }
+
   @Override
   public @NotNull JComponent getComponent() {
     return rootPanel;
@@ -305,6 +364,22 @@ public final class SpecmanFileEditor extends UserDataHolderBase implements FileE
     if (specmanEditor != null) {
       EditorContext.setActive(specmanEditor);
     }
+    if (!project.isDisposed() && virtualFile.isValid()) {
+      FileDocumentManager docManager = FileDocumentManager.getInstance();
+      Document cachedDoc = docManager.getCachedDocument(virtualFile);
+      if (cachedDoc != null && docManager.isDocumentUnsaved(cachedDoc)) {
+        docManager.saveDocument(cachedDoc);
+      }
+      if (initialLoadComplete && !loading.get()) {
+        virtualFile.refresh(true, false);
+        handleExternalFileChange();
+      }
+    }
+  }
+
+  @Override
+  public void deselectNotify() {
+    saveToDiskIfModified();
   }
 
   @Override
@@ -319,6 +394,8 @@ public final class SpecmanFileEditor extends UserDataHolderBase implements FileE
 
   @Override
   public void dispose() {
+    autoSaveTimer.stop();
+    saveToDiskIfModified();
     if (specmanEditor != null) {
       if (!specmanEditor.hasUnsavedChanges()) {
         AutoSaveOp.deleteWorkingCopyFor(ioFile);

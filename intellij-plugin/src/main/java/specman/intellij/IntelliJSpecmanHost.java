@@ -50,12 +50,21 @@ final class IntelliJSpecmanHost implements SpecmanHost {
   private final Project project;
   private final Consumer<Boolean> modifiedListener;
   private final Consumer<File> savedListener;
+  private final Runnable editListener;
   private volatile boolean workingCopyAutoSyncEnabled = false;
 
   IntelliJSpecmanHost(Project project, Consumer<Boolean> modifiedListener, Consumer<File> savedListener) {
+    this(project, modifiedListener, savedListener, () -> {
+    });
+  }
+
+  IntelliJSpecmanHost(Project project, Consumer<Boolean> modifiedListener, Consumer<File> savedListener,
+                      Runnable editListener) {
     this.project = project;
     this.modifiedListener = modifiedListener;
     this.savedListener = savedListener;
+    this.editListener = editListener != null ? editListener : () -> {
+    };
   }
 
   @Override
@@ -80,6 +89,11 @@ final class IntelliJSpecmanHost implements SpecmanHost {
   @Override
   public void onModifiedChanged(Specman specman, boolean modified) {
     modifiedListener.accept(modified);
+  }
+
+  @Override
+  public void onUndoStackChanged(Specman specman) {
+    editListener.run();
   }
 
   @Override
@@ -204,7 +218,7 @@ final class IntelliJSpecmanHost implements SpecmanHost {
   public void onFileSaved(File file) {
     if (file != null) {
       savedListener.accept(file);
-      VfsUtil.markDirtyAndRefresh(false, false, false, file);
+      VfsUtil.markDirtyAndRefresh(true, false, false, file);
     }
   }
 

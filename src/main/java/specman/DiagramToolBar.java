@@ -80,26 +80,28 @@ public class DiagramToolBar extends RibbonToolBar {
 
     stepButtons = List.of(einfaerben, loeschen, toggleBorderType);
 
-    ToolbarGroup file = new ToolbarGroup("toolbar.group.file");
-    JButton save = new JButton();
-    save.addActionListener(e -> specman.diagrammSpeichern(false));
-    addButton(file, save, SpecmanIcons.FILE_SAVE, "toolbar.save");
-    autoLoadToggle = new ToolbarToggleButton(SpecmanIcons.AUTO_LOAD, i18n("toolbar.autoload"));
-    autoLoadToggle.setSelected(specman.isWorkingCopyAutoSyncEnabled() && SettingAutoLoad.isEnabled());
-    autoLoadToggle.addActionListener(e -> {
-      boolean enabled = autoLoadToggle.isSelected();
-      if (specman.isEmbedded()) {
-        specman.getHost().setWorkingCopyAutoSyncEnabled(enabled);
-      }
-      SettingAutoLoad.setEnabled(enabled);
-      if (enabled) {
-        specman.checkWorkingCopyNow();
-      }
-    });
-    file.addControl(autoLoadToggle);
-    file.nextRow();
-    file.addControl(autoSave.toolbarComponent());
-    addGroup(file);
+    if (!specman.isEmbedded()) {
+      ToolbarGroup file = new ToolbarGroup("toolbar.group.file");
+      JButton save = new JButton();
+      save.addActionListener(e -> specman.diagrammSpeichern(false));
+      addButton(file, save, SpecmanIcons.FILE_SAVE, "toolbar.save");
+      autoLoadToggle = new ToolbarToggleButton(SpecmanIcons.AUTO_LOAD, i18n("toolbar.autoload"));
+      autoLoadToggle.setSelected(specman.isWorkingCopyAutoSyncEnabled() && SettingAutoLoad.isEnabled());
+      autoLoadToggle.addActionListener(e -> {
+        boolean enabled = autoLoadToggle.isSelected();
+        SettingAutoLoad.setEnabled(enabled);
+        if (enabled) {
+          specman.checkWorkingCopyNow();
+        }
+      });
+      file.addControl(autoLoadToggle);
+      file.nextRow();
+      file.addControl(autoSave.toolbarComponent());
+      addGroup(file);
+    }
+    else {
+      autoLoadToggle = null;
+    }
 
     ToolbarGroup step = new ToolbarGroup("toolbar.group.step");
     addButton(step, einfaerben, SpecmanIcons.TONE, SHADE_BUTTON);
@@ -169,7 +171,9 @@ public class DiagramToolBar extends RibbonToolBar {
   /** Re-reads the auto-save and auto-load preferences, e.g. after the settings dialog was closed. */
   public void reloadFileSettings() {
     autoSave.reloadFromPreferences();
-    autoLoadToggle.setSelected(SettingAutoLoad.isEnabled());
+    if (autoLoadToggle != null) {
+      autoLoadToggle.setSelected(SettingAutoLoad.isEnabled());
+    }
   }
 
   /** Enables the step buttons only for a resolvable step and the insert buttons only for a focused text area. */

@@ -37,6 +37,8 @@ public class SpecmanUndoManager extends UndoManager {
      * copy). Will be cleared by {@link #discardAllEdits()} when the user saves the model. */
     private boolean unsavedWorkingCopy = false;
     private boolean modified = false;
+    private UndoableEdit savedAtEdit = null;
+    private boolean savePointReachable = true;
 
     public SpecmanUndoManager(Specman specman) {
         this.specman = specman;
@@ -49,6 +51,9 @@ public class SpecmanUndoManager extends UndoManager {
             case Normal:
                 boolean success = super.addEdit(anEdit);
                 if (success) {
+                    if (savedAtEdit != null && !edits.contains(savedAtEdit)) {
+                        savePointReachable = false;
+                    }
                     undoStackChanged();
                 }
                 return success;
@@ -68,6 +73,16 @@ public class SpecmanUndoManager extends UndoManager {
     @Override
     public synchronized void discardAllEdits() {
         super.discardAllEdits();
+        savedAtEdit = null;
+        savePointReachable = true;
+        unsavedWorkingCopy = false;
+        undoStackChanged();
+    }
+
+    /** Marks the current undo position as saved without discarding undo/redo history. */
+    public synchronized void markSaved() {
+        savedAtEdit = editToBeUndone();
+        savePointReachable = true;
         unsavedWorkingCopy = false;
         undoStackChanged();
     }
@@ -100,6 +115,7 @@ public class SpecmanUndoManager extends UndoManager {
     private void undoStackChanged() {
         updateUnsavedChangesIndicatorInTitleBar();
         specman.updateShefUndoActions();
+        specman.onUndoStackChanged();
     }
 
     private void hideFeedbackOfPreviousUndoRedo() {
@@ -110,7 +126,7 @@ public class SpecmanUndoManager extends UndoManager {
     }
 
     private void updateUnsavedChangesIndicatorInTitleBar() {
-        boolean nowModified = canUndo() || unsavedWorkingCopy;
+        boolean nowModified = unsavedWorkingCopy || !savePointReachable || editToBeUndone() != savedAtEdit;
         boolean changed = nowModified != modified;
         modified = nowModified;
         String currentTitle = specman.getTitle();
@@ -135,6 +151,9 @@ public class SpecmanUndoManager extends UndoManager {
             UndoableEdit edit = editToBeUndone();
             undo();
             trimEdits(edits.indexOf(edit), edits.size() - 1);
+            if (savedAtEdit != null && !edits.contains(savedAtEdit)) {
+                savePointReachable = false;
+            }
             undoStackChanged();
         }
     }

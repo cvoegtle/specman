@@ -1,4 +1,4 @@
-// {"specmanVersion":"1.4.0","modelType":"specman.model.v002.DiagramModel_V002"}
+// {"specmanVersion":"1.7.0","modelType":"specman.model.v002.DiagramModel_V002"}
 // Specman: frame0
 // Format defined by grammar: SpecmanModel_V002.g4
 // Step numbers (first parameter of each step): unique diagram-wide; referenced by catch blocks and step links in text; sanitizer renumbers consistently
@@ -6,13 +6,14 @@
 // markups=[...] fields: change-tracking annotations, maintained by Specman
 // image(..., type=png) { [base64:...] } blocks: embedded binary image data (base64-encoded)
 // image(..., type=plantuml) { `...` } blocks: PlantUML source of a diagram, Specman renders the picture from it
-// backup=(changeset, `...`) in a plantuml image: source from before that change set changed it, maintained by Specman, leave it alone
+// image(..., type=classman) { `...` } blocks: Classman class diagram source, Specman renders the picture from it
+// backup=(changeset, `...`) in a plantuml image: source from before that change set changed it, maintained by Specman, leave it alone (a classman image carries its change marks in its source)
 
 settings {
     width=483
     zoom=100
-    changeModeEnabled=false
-    changeSetName=yellow
+    changeModeEnabled=true
+    changeSetName=blue
     pdfOptions {
         filename=`gutenmorgen-export.pdf`
         pageSize=A4
@@ -29,11 +30,11 @@ intro(`<h1>
 
 mainSequence {
     simple(1, fcee183f, `W<span style="background-color: rgba(255, 255, 255, 0.0)"><font color="#000000">ecker 
-    klingelt</font></span>`, plain=`Wecker klingelt`, shade=#ffffff);
+    klingelt laut</font></span>`, plain=`Wecker klingelt laut`, markups=[(15,19,Changed,blue)], shade=#ffffff);
     ifElse(2, 3553aa8b, `<div align="center">
       W<span style="background-color: rgba(255, 255, 255, 0.0)"><font color="#000000">ochentag 
       pr&#252;fen</font></span>
-    </div>`, plain=`Wochentag prüfen`, ifRatio=22.55%, shade=#ffffff) {
+    </div>`, plain=`Wochentag prüfen`, ifRatio=21.41%, shade=#ffffff) {
         if_branch(`S<span style="background-color: rgba(255, 255, 255, 0.0)"><font color="#000000">amstag 
     oder Sonntag</font></span>`, plain=`Samstag oder Sonntag`) {
             simple(2.1, 3410819d, `<span style="background-color: rgba(255, 255, 255, 0.0)"><font color="#000000">Wecker 

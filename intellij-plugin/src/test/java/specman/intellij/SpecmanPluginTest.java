@@ -21,6 +21,7 @@ import specman.model.v002.DiagramModel_V002;
 import specman.model.v002.io.ModelFileReader_V002;
 
 import java.io.File;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 
 /**
@@ -107,6 +108,138 @@ public class SpecmanPluginTest extends BasePlatformTestCase {
     DiagramModel_V002 v2Model = ModelFileReader_V002.read(v2File);
     assertNotNull(v2Model);
     assertFalse(v2Model.queryAllSteps().isEmpty());
+  }
+
+  public void testDeselectNotifyAutoSavesPreservesUndoAndIgnoresVfsEcho() throws Exception {
+    File tempNsd = Files.createTempFile("specman-autosave-deselect", ".nsd").toFile();
+    try {
+      String original = Files.readString(new File("../doc/goodmorning.nsd").toPath(), StandardCharsets.UTF_8);
+      Files.writeString(tempNsd.toPath(), original, StandardCharsets.UTF_8);
+
+      VirtualFile vFile = LocalFileSystem.getInstance().refreshAndFindFileByIoFile(tempNsd);
+      assertNotNull(vFile);
+
+      SpecmanFileEditorProvider provider = new SpecmanFileEditorProvider();
+      SpecmanFileEditor editor = (SpecmanFileEditor) provider.createEditor(getProject(), vFile);
+      try {
+        UIUtil.dispatchAllInvocationEvents();
+        assertFalse(editor.isModified());
+
+        Specman specman = editor.getSpecmanEditorForTest();
+        assertNotNull(specman);
+        try (EditorScope scope = EditorContext.use(specman)) {
+          specman.setDiagrammbreite(specman.getDiagrammbreite() + 123);
+          specman.getUndoManager().addEdit(new javax.swing.undo.AbstractUndoableEdit());
+        }
+        assertTrue(editor.isModified());
+        assertTrue(specman.getUndoManager().canUndo());
+
+        editor.deselectNotify();
+        UIUtil.dispatchAllInvocationEvents();
+
+        assertFalse(editor.isModified());
+        assertTrue("Auto-save on tab switch must preserve undo stack", specman.getUndoManager().canUndo());
+        String saved = Files.readString(tempNsd.toPath(), StandardCharsets.UTF_8);
+        assertFalse("Expected updated diagram written to disk", saved.equals(original));
+
+        // Simulated delayed VFS echo of the exact bytes we just saved must not reload or wipe undo.
+        editor.handleExternalFileChange();
+        assertTrue("Self-save VFS echo must not trigger reload", specman.getUndoManager().canUndo());
+      }
+      finally {
+        Disposer.dispose(editor);
+      }
+    }
+    finally {
+      tempNsd.delete();
+    }
+  }
+
+  public void testDisposeAutoSavesUnsavedChanges() throws Exception {
+    File tempNsd = Files.createTempFile("specman-autosave-dispose", ".nsd").toFile();
+    try {
+      String original = Files.readString(new File("../doc/goodmorning.nsd").toPath(), StandardCharsets.UTF_8);
+      Files.writeString(tempNsd.toPath(), original, StandardCharsets.UTF_8);
+
+      VirtualFile vFile = LocalFileSystem.getInstance().refreshAndFindFileByIoFile(tempNsd);
+      assertNotNull(vFile);
+
+      SpecmanFileEditorProvider provider = new SpecmanFileEditorProvider();
+      SpecmanFileEditor editor = (SpecmanFileEditor) provider.createEditor(getProject(), vFile);
+      UIUtil.dispatchAllInvocationEvents();
+      Specman specman = editor.getSpecmanEditorForTest();
+      try (EditorScope scope = EditorContext.use(specman)) {
+        specman.setDiagrammbreite(specman.getDiagrammbreite() + 77);
+        specman.getUndoManager().addEdit(new javax.swing.undo.AbstractUndoableEdit());
+      }
+      assertTrue(editor.isModified());
+
+      Disposer.dispose(editor);
+
+      String saved = Files.readString(tempNsd.toPath(), StandardCharsets.UTF_8);
+      assertFalse("Expected unsaved changes to be saved on dispose", saved.equals(original));
+    }
+    finally {
+      tempNsd.delete();
+    }
+  }
+
+  public void testParseErrorFileIsNotOverwrittenOnDeselectOrDispose() throws Exception {
+    File tempNsd = Files.createTempFile("specman-parse-error", ".nsd").toFile();
+    String broken = "not valid specman content";
+    try {
+      Files.writeString(tempNsd.toPath(), broken, StandardCharsets.UTF_8);
+      VirtualFile vFile = LocalFileSystem.getInstance().refreshAndFindFileByIoFile(tempNsd);
+      assertNotNull(vFile);
+
+      SpecmanFileEditorProvider provider = new SpecmanFileEditorProvider();
+      SpecmanFileEditor editor = (SpecmanFileEditor) provider.createEditor(getProject(), vFile);
+      UIUtil.dispatchAllInvocationEvents();
+      editor.deselectNotify();
+      Disposer.dispose(editor);
+
+      assertEquals(broken, Files.readString(tempNsd.toPath(), StandardCharsets.UTF_8));
+    }
+    finally {
+      tempNsd.delete();
+    }
+  }
+
+  public void testSelectNotifyReloadsExternalDiskChanges() throws Exception {
+    File tempNsd = Files.createTempFile("specman-select-reload", ".nsd").toFile();
+    try {
+      String original = Files.readString(new File("../doc/goodmorning.nsd").toPath(), StandardCharsets.UTF_8);
+      Files.writeString(tempNsd.toPath(), original, StandardCharsets.UTF_8);
+
+      VirtualFile vFile = LocalFileSystem.getInstance().refreshAndFindFileByIoFile(tempNsd);
+      assertNotNull(vFile);
+
+      SpecmanFileEditorProvider provider = new SpecmanFileEditorProvider();
+      SpecmanFileEditor editor = (SpecmanFileEditor) provider.createEditor(getProject(), vFile);
+      try {
+        UIUtil.dispatchAllInvocationEvents();
+        Specman specman = editor.getSpecmanEditorForTest();
+        assertNotNull(specman);
+        int oldWidth = specman.getDiagrammbreite();
+        assertTrue(oldWidth != 912);
+
+        String externallyModified = original.replaceFirst("width=\\d+", "width=912");
+        assertFalse("Expected width= replacement in sample diagram", externallyModified.equals(original));
+        Files.writeString(tempNsd.toPath(), externallyModified, StandardCharsets.UTF_8);
+
+        editor.selectNotify();
+        UIUtil.dispatchAllInvocationEvents();
+
+        assertEquals(912, specman.getDiagrammbreite());
+        assertFalse(editor.isModified());
+      }
+      finally {
+        Disposer.dispose(editor);
+      }
+    }
+    finally {
+      tempNsd.delete();
+    }
   }
 
 }

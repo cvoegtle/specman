@@ -225,6 +225,10 @@ public class Specman extends JRootPane implements EditorI, SpaltenContainerI, Sp
 		host.onModifiedChanged(this, modified);
 	}
 
+	public void onUndoStackChanged() {
+		host.onUndoStackChanged(this);
+	}
+
 	public void updateShefUndoActions() {
 		if (shefEditorPane != null) {
 			shefEditorPane.updateUndoActions();
@@ -412,6 +416,11 @@ public class Specman extends JRootPane implements EditorI, SpaltenContainerI, Sp
 	@Override
 	public void discardAllUndoEdits() {
 		undoManager.discardAllEdits();
+	}
+
+	@Override
+	public void markUndoSaved() {
+		undoManager.markSaved();
 	}
 
 	@Override

@@ -125,17 +125,19 @@ public class SpecmanMenuBar extends JMenuBar {
     }
     openLink.addActionListener(e -> context.navigateToLinkInClipboard());
 
-    JMenuItem speichern = new IMenuItem(SAVE_ITEM, icon(SpecmanIcons.FILE_SAVE));
+    dateiMenu.add(openLink);
     if (!embedded) {
+      JMenuItem speichern = new IMenuItem(SAVE_ITEM, icon(SpecmanIcons.FILE_SAVE));
       speichern.setAccelerator(menuShortcut(KeyEvent.VK_S));
-    }
-    speichern.addActionListener(e -> context.diagrammSpeichern(false));
+      speichern.addActionListener(e -> context.diagrammSpeichern(false));
 
-    JMenuItem speichernUnter = new IMenuItem(SAVE_AS_ITEM, icon(SpecmanIcons.FILE_SAVE_AS));
-    if (!embedded) {
+      JMenuItem speichernUnter = new IMenuItem(SAVE_AS_ITEM, icon(SpecmanIcons.FILE_SAVE_AS));
       speichernUnter.setAccelerator(menuShortcut(KeyEvent.VK_S, KeyEvent.SHIFT_DOWN_MASK));
+      speichernUnter.addActionListener(e -> context.diagrammSpeichern(true));
+
+      dateiMenu.add(speichern);
+      dateiMenu.add(speichernUnter);
     }
-    speichernUnter.addActionListener(e -> context.diagrammSpeichern(true));
 
     JMenuItem exportAsPDF = new IMenuItem(EXPORT_PDF_ITEM);
     if (!embedded) {
@@ -161,9 +163,6 @@ public class SpecmanMenuBar extends JMenuBar {
     }
     settings.addActionListener(e -> context.openSettings());
 
-    dateiMenu.add(openLink);
-    dateiMenu.add(speichern);
-    dateiMenu.add(speichernUnter);
     dateiMenu.add(exportAsPDF);
     dateiMenu.add(exportAsGraphviz);
     dateiMenu.addSeparator();

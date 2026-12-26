@@ -7,6 +7,7 @@ import specman.model.v002.DiagramModel_V002;
 import specman.model.v002.MetaTagConfigModel_V002;
 import specman.model.v002.io.ModelSerializer_V002;
 import specman.i18n.IFileNameExtensionFilter;
+import specman.undo.manager.UndoRecording;
 import specman.visitor.LinkedClassmanAreaCollector;
 import static specman.ChangeSet.changeset;
 import static specman.i18n.Messages.i18n;
@@ -51,7 +52,9 @@ public class SaveDiagrammSpecmanOp extends AbstractSpecmanOp {
         setDiagrammDatei(new File(ausgewaehlterDateiname));
       }
       saveLinkedFiles();
-      saveToFile(getDiagrammDatei());
+      try (UndoRecording ur = pauseUndo()) {
+        saveToFile(getDiagrammDatei());
+      }
       context().notifyFileSaved(getDiagrammDatei());
       long wcTimestamp = 0;
       if (context().isWorkingCopyAutoSyncEnabled() && AutoSaveOp.isWorkingCopyNeeded()) {
@@ -68,7 +71,12 @@ public class SaveDiagrammSpecmanOp extends AbstractSpecmanOp {
       }
       context().notifyWorkingCopyInitialized(wcTimestamp);
       addRecentFile(getDiagrammDatei());
-      discardAllUndoEdits();
+      if (context().isEmbedded()) {
+        context().markUndoSaved();
+      }
+      else {
+        discardAllUndoEdits();
+      }
     }
     catch (IOException e) {
       displayException(e);

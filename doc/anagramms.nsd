@@ -26,7 +26,7 @@ intro(`<h1>
     </h2>
     <div>
       <span style="background-color: rgba(255, 255, 255, 0.0)"><font color="#000000">This 
-      usecase finds all two-word anagrams of the word &#8220;documenting&#8221; based on a 
+      usecase finds all two+word anagrams of the word &#8220;documenting&#8221; based on a
       vocabulary provided by file. A two-word anagramm is a combination of two 
       words which can be created from any arrangement of the letters which the 
       word &#8220;documenting&#8221; is build-up from. Example: The words &quot;document&quot; and 
@@ -43,22 +43,20 @@ Specification `) {
 
 mainSequence {
     subsequence(1, 462b3772, `<b><span style="background-color: rgba(255, 255, 255, 0.0)"><font color="#000000">Read 
-    Das ist meine &#196;nderung vocabulary</font></span></b>`, plain=`Read Das ist meine Änderung vocabulary`, shade=#ffffff) {
+    vocabulary</font></span></b>`, plain=`Read vocabulary`, shade=#dcdcdc) {
         simple(1.1, b5c6f47e, `<div>
-      The system reads the file with the words of the vocabulary
+      <strike>The system reads the file with the words of the vocabulary </strike>Das System liest die Datei mit den Wörtern des Vokabulars ein
     </div>
     <div>
       
     </div>
-    <font size="3"><i>Note: There is a file wordlist.txt provided along with 
-    this specification which can be used here.</i></font>`, plain=`The system reads the file with the words of the vocabulary
+    <font size="3"><i><strike>Note: There is a file wordlist.txt provided along with 
+    this specification which can be used here. </strike>Hinweis: Zusammen mit dieser Spezifikation wird eine 
+    Datei wordlist.txt bereitgestellt, die hier verwendet werden kann.</i></font>`, plain=`The system reads the file with the words of the vocabulary Das System liest die Datei mit den Wörtern des Vokabulars ein
 
-Note: There is a file wordlist.txt provided along with this specification which can be used here.`, shade=#ffffff);
+Note: There is a file wordlist.txt provided along with this specification which can be used here. Hinweis: Zusammen mit dieser Spezifikation wird eine Datei wordlist.txt bereitgestellt, die hier verwendet werden kann.`, markups=[(0,58,Changed,yellow)(59,119,Changed,yellow)(122,219,Changed,yellow)(220,338,Changed,yellow)], shade=#ffffff);
         while(1.2, bfe6d51a, `For every line of the file, the system...`, plain=`For every line of the file, the system...`, barWidth=33, shade=#ffffff) {
-            simple(1.2.1, cd2acf70, `<span style="background-color: rgba(255, 255, 255, 0.0)"><font color="#000000">... 
-    </font></span>splits the line at the word boundaries, made-up from a 
-    continuous sequence of blanks and tabulators`, plain=`... splits the line at the word boundaries, made-up from a continuous sequence of blanks and tabulators`, shade=#ffffff);
-            simple(1.2.2, ef3d59da, `<div>
+            simple(1.2.1, ef3d59da, `<div>
       <span style="background-color: rgba(255, 255, 255, 0.0)"><font color="#000000">... 
       </font></span>appends all words obtained from the line to the vocabulary
     </div>

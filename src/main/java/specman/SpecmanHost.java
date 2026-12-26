@@ -25,6 +25,10 @@ public interface SpecmanHost {
   /** Called whenever the unsaved-changes state transitions between clean and modified. */
   void onModifiedChanged(Specman specman, boolean modified);
 
+  /** Called whenever the editor's undo stack changes (edit, undo, redo, save, or discard). */
+  default void onUndoStackChanged(Specman specman) {
+  }
+
   /** Shows a non-modal notification to the user. {@code detailMessage} may be null. */
   void showToast(Specman specman, String briefMessage, String detailMessage);
 
